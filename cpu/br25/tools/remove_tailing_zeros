@@ -1,0 +1,2 @@
+#!/bin/sh
+exec python3 "$(dirname "$0")/remove_tailing_zeros.py" "$@"

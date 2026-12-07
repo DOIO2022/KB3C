@@ -1,0 +1,55 @@
+{
+  "name": "aikbd-host",
+  "productName": "AI-KBD",
+  "version": "1.0.0",
+  "description": "AI-KBD usage client for macOS and Windows",
+  "main": "main.js",
+  "author": "AI-KBD",
+  "scripts": {
+    "start": "electron .",
+    "pack:win": "electron-builder --win dir --x64"
+  },
+  "devDependencies": {
+    "electron": "28.3.3"
+  },
+  "build": {
+    "appId": "ai.kbd.host",
+    "productName": "AI-KBD",
+    "executableName": "AI-KBD",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "renderer.js",
+      "usage.js",
+      "task.js",
+      "assets/pad.png",
+      "assets/key-fill.png",
+      "assets/wheel-fill.png",
+      "assets/wheel-key-fill.png",
+      "assets/wheel-zh.png",
+      "assets/wheel-en.png"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor/sqlite3.exe",
+        "to": "sqlite3.exe"
+      }
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "signAndEditExecutable": false
+    }
+  }
+}

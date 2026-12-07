@@ -1,0 +1,45 @@
+#全局生效
+*.o
+*.orig
+*.depend
+*.layout
+*.bc
+
+# Prerequisites
+*.d
+
+# Object files
+*.o
+*.ko
+*.obj
+*.elf
+
+# Linker output
+*.ilk
+*.map
+*.exp
+
+# vscode配置文件
+.vscode/settings.json
+
+#客户发布文件
+release/
+
+#各系列忽略文件
+
+#696音箱
+
+#701音箱
+obj/
+objs/
+
+# 依赖与打包产物（单文件超过 GitHub 100MB 限制，可重新构建）
+node_modules/
+dist/
+host/AI-KBD-win32-x64/
+
+# 本地备份与设计工具缓存
+backup/
+host/backup/
+.justskill-design-tmp/
+.oil-ui/

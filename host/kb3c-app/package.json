@@ -1,0 +1,56 @@
+{
+  "name": "kb3c-host",
+  "productName": "KB3C",
+  "version": "1.0.0",
+  "description": "KB3C client",
+  "main": "main.js",
+  "author": "KB3C",
+  "scripts": {
+    "start": "electron .",
+    "pack:win": "electron-builder --win dir --x64"
+  },
+  "devDependencies": {
+    "electron": "28.3.3",
+    "electron-builder": "24.13.3"
+  },
+  "build": {
+    "appId": "ai.kb3c.host",
+    "productName": "KB3C",
+    "executableName": "KB3C",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "assets/doio-icon.png",
+      "assets/doio.ico",
+      {
+        "from": "../aikbd-app",
+        "filter": ["usage.js", "task.js"]
+      },
+      {
+        "from": "../agent-sheet",
+        "to": "agent-sheet",
+        "filter": ["index.html", "kb3c.js", "assets/**/*"]
+      }
+    ],
+    "extraResources": [
+      {
+        "from": "../aikbd-app/vendor/sqlite3.exe",
+        "to": "sqlite3.exe"
+      }
+    ],
+    "asar": true,
+    "win": {
+      "icon": "assets/doio.ico",
+      "target": [
+        {
+          "target": "dir",
+          "arch": ["x64"]
+        }
+      ],
+      "signAndEditExecutable": false
+    }
+  }
+}

@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AI-KBD</title>
+<style>
+  :root {
+    --ink: #111;
+    --muted: #8a8a8a;
+    --line: #e6e6e6;
+    --soft: #f7f7f7;
+    --ok: #a3eec0;
+    --hover: #f4f4f4;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    color: var(--ink);
+    background: #fff;
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  header strong { font-size: 18px; flex: none; }
+  .layers { display: flex; gap: 4px; flex-wrap: wrap; flex: 1 1 280px; }
+  button, select {
+    font: inherit;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .layers button {
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: transparent;
+  }
+  .layers button:hover { background: var(--hover); }
+  .layers button.on { background: #efefef; }
+  .settings { position: relative; flex: none; }
+  .settings-menu {
+    position: absolute;
+    top: 40px;
+    left: 0;
+    z-index: 30;
+    min-width: 248px;
+    padding: 6px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  }
+  .settings-menu[hidden] { display: none; }
+  .settings-lang {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 34px;
+    padding: 0 8px 0 10px;
+    white-space: nowrap;
+  }
+  .settings-lang > span { margin-right: 4px; }
+  .settings-menu button {
+    height: 34px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .settings-lang button { padding: 0 8px; }
+  .settings-menu > button { display: block; width: 100%; }
+  .layers .settings-menu button:hover,
+  .layers .settings-menu button.on { background: var(--hover); }
+  .pad-map > img.wheel-en {
+    display: none;
+    position: absolute;
+    z-index: 1;
+    left: 59.01%;
+    top: 14.65%;
+    width: 25.01%;
+    height: 3.91%;
+    object-fit: fill;
+    pointer-events: none;
+  }
+  body.lang-en .wheel-label { visibility: hidden; }
+  body.lang-en .wheel-en { display: block; }
+  .link {
+    margin-left: auto;
+    flex: none;
+    white-space: nowrap;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: #fff;
+  }
+  .link.on { background: var(--ok); border-color: #7ad9a0; }
+  main {
+    padding: 0;
+    flex: 1;
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+    min-height: 0;
+  }
+  .side {
+    width: 380px;
+    flex: none;
+    padding: 12px 20px 12px;
+    border-right: 1px solid var(--line);
+    min-height: 0;
+  }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .layer-name { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .layer-name b { font-size: 22px; line-height: 1.1; font-weight: 650; }
+  .layer-name span { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .bat-read { display: none; align-items: center; gap: 6px; flex: none; }
+  .bat {
+    width: 32px; height: 16px; box-sizing: border-box;
+    border: 1.5px solid var(--ink); border-radius: 3px;
+    position: relative; flex: none; padding: 2px;
+  }
+  .bat:after {
+    content: ""; position: absolute; right: -5px; top: 3px;
+    width: 3px; height: 8px; background: var(--ink); border-radius: 1px;
+  }
+  .bat i { display: block; height: 100%; width: 0%; background: var(--ink); border-radius: 1px; }
+  .bat-read em { font-style: normal; font-variant-numeric: tabular-nums; font-size: 13px; min-width: 36px; }
+  .bar {
+    margin-top: 10px;
+    height: 40px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--soft);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    font-weight: 700;
+  }
+  .bar .fill {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 0;
+    background: var(--ok);
+  }
+  .bar b, .bar em { position: relative; font-style: normal; }
+  .reset-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .reset { margin: 0; color: var(--muted); font-size: 13px; }
+  .reset strong { color: var(--ink); font-weight: 650; margin-left: 8px; }
+  #refreshBtn {
+    margin: 0 0 0 auto;
+    height: 30px;
+    padding: 0 8px;
+    font-size: 12px;
+    border-radius: 6px;
+    flex: none;
+  }
+  .ghost {
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: #fff;
+  }
+  .plain {
+    margin-top: 8px;
+    max-width: 560px;
+    line-height: 1.6;
+    color: var(--ink);
+  }
+  footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 20px 16px;
+    color: var(--muted);
+    font-size: 13px;
+    border-top: 1px solid var(--line);
+  }
+  .foot-main { flex: 1; min-width: 0; }
+  #status { color: var(--ink); }
+  .power-set {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+    flex: none;
+    color: var(--ink);
+    font-size: 12px;
+    text-align: right;
+    max-width: 680px;
+  }
+  .power-set input[type="number"] {
+    width: 52px;
+    height: 24px;
+    padding: 0 4px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--ink);
+    font-size: 12px;
+    text-align: center;
+  }
+  .keymap { margin-top: 22px; }
+  .pad-map {
+    position: relative;
+    width: min(100%, 240px);
+    aspect-ratio: 574 / 1024;
+    flex: none;
+    user-select: none;
+  }
+  .pad-map > img.pad-art {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+  }
+  .pad-map > img.wheel-label {
+    position: absolute;
+    z-index: 1;
+    left: 64.46%;
+    top: 14.65%;
+    width: 14.11%;
+    height: 3.91%;
+    object-fit: fill;
+    pointer-events: none;
+  }
+  .pad-map .hot {
+    position: absolute;
+    z-index: 2;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    overflow: hidden;
+  }
+  .pad-map .hot:focus,
+  .pad-map .hot:focus-visible { outline: none; }
+  .pad-map .hot small {
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1;
+  }
+  .pad-map .hot b,
+  .pad-map .hot .wheel-val {
+    font-size: 12px;
+    font-weight: 700;
+    font-style: normal;
+    max-width: 90%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink);
+  }
+  .pad-map .hot-k1.arm,
+  .pad-map .hot-k2.arm,
+  .pad-map .hot-k3.arm {
+    background: url("assets/key-fill.png") center / 100% 100% no-repeat;
+  }
+  .pad-map .hot-enc-cw.arm,
+  .pad-map .hot-enc-ccw.arm {
+    background: url("assets/wheel-key-fill.png") center / 100% 100% no-repeat;
+  }
+  .pad-map .hot-k1 { left: 8.71%; top: 32.32%; width: 29.09%; height: 16.31%; }
+  .pad-map .hot-k2 { left: 8.71%; top: 49.12%; width: 29.09%; height: 16.31%; }
+  .pad-map .hot-k3 { left: 8.71%; top: 66.02%; width: 29.09%; height: 16.31%; }
+  .pad-map .hot-enc-cw { left: 74.04%; top: 5.27%; width: 25.96%; height: 7.52%; border-radius: 8px; }
+  .pad-map .hot-enc-ccw { left: 74.04%; top: 20.31%; width: 25.96%; height: 7.52%; border-radius: 8px; }
+  .pad-map .hot-wheel {
+    left: 45.47%;
+    top: 7.62%;
+    width: 9.06%;
+    height: 17.38%;
+    border-radius: 0;
+  }
+  .pad-map .hot-wheel.arm {
+    background: url("assets/wheel-fill.png") center / 100% 100% no-repeat;
+  }
+  .picker { flex: 1; min-width: 0; min-height: 0; margin: 0; padding: 14px 20px 12px; display: flex; flex-direction: column; }
+  .factory-row { margin-top: auto; display: flex; justify-content: flex-end; flex: none; padding-top: 8px; }
+  .ask {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.28);
+  }
+  .ask[hidden] { display: none; }
+  .ask-card {
+    width: 360px;
+    max-width: calc(100% - 40px);
+    box-sizing: border-box;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .ask-card p { margin: 0 0 16px; line-height: 1.6; }
+  .ask-actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .ask-yes { background: #111; color: #fff; border-color: #111; }
+  .tabs { display: flex; gap: 6px; margin: 0 0 12px; }
+  .tabs button {
+    flex: 1;
+    height: 34px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: transparent;
+  }
+  .tabs button:hover { background: var(--hover); }
+  .tabs button.on { background: #efefef; }
+  .picker .hint { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .keycap.dim { opacity: 0.35; }
+  .keys-bottom { display: flex; gap: 18px; align-items: flex-start; }
+  .keys-side { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+  .mouse-keys { margin-top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+  .mouse-keys .tag { color: var(--muted); font-size: 12px; height: 18px; line-height: 18px; }
+  .macro-panel {
+    display: none;
+    width: 640px;
+    height: 176px;
+    margin-top: 38px;
+    box-sizing: border-box;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 8px 10px;
+    flex-direction: column;
+    gap: 8px;
+    overflow: hidden;
+    background: #fafafa;
+  }
+  .macro-panel.show { display: flex; }
+  .macro-bar { display: flex; align-items: center; gap: 8px; flex: none; }
+  .macro-bar .macro-slot { width: auto; min-width: 64px; padding: 0 12px; }
+  #macroSlot { width: 128px; }
+  .macro-gap { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+  .macro-bar input { width: 64px; height: 30px; border: 1px solid var(--line); border-radius: 6px; padding: 0 8px; background: #fff; }
+  .macro-slot {
+    width: 112px;
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: #fff;
+    font-size: 12px;
+    padding: 0 8px;
+    text-align: left;
+    box-sizing: border-box;
+    flex: none;
+  }
+  .macro-slot.on { background: #efefef; }
+  .macro-flow {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+  }
+  .macro-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 4px;
+    flex: none;
+    width: 100%;
+  }
+  .macro-node { min-width: 0; }
+  .macro-node .macro-slot { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .macro-bridge { display: inline-flex; align-items: center; margin: 0 2px; color: var(--muted); font-size: 12px; }
+  .macro-bridge i { display: block; width: 10px; height: 0; border-top: 1px solid var(--line); }
+  .light-panel { display: none; }
+  .light-panel.show { display: block; }
+  .light-layout { display: flex; gap: 12px; align-items: stretch; width: 760px; height: 420px; }
+  .light-modes {
+    width: 110px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--soft);
+  }
+  .light-modes button {
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    font: inherit;
+    font-size: 12px;
+    padding: 0 6px;
+  }
+  .light-modes button:hover { background: var(--hover); }
+  .light-modes button.on { background: #efefef; }
+  .light-studio {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 10px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .light-events { display: flex; gap: 8px; }
+  .light-events button, .light-fx button {
+    height: 30px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: #fff;
+    font: inherit;
+    font-size: 12px;
+  }
+  .light-events button { flex: 1; }
+  .light-events button:hover, .light-fx button:hover { background: var(--hover); }
+  .light-events button.on, .light-fx button.on { background: #efefef; }
+  .light-events button:disabled, .light-fx button:disabled {
+    opacity: 0.35;
+    color: var(--muted);
+    cursor: default;
+    background: transparent;
+  }
+  .light-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+  .light-studio-body { display: flex; gap: 12px; flex: 1; min-height: 0; }
+  .light-left-col { width: 148px; flex: none; display: flex; flex-direction: column; gap: 12px; }
+  .light-fx { display: flex; flex-direction: column; gap: 8px; }
+  .light-preview-row { display: flex; align-items: center; gap: 10px; margin-top: auto; }
+  .light-swatch { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line); background: #0f0; flex: none; }
+  .light-rgb { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  .light-rgb label { display: flex; align-items: center; gap: 4px; }
+  .light-rgb input {
+    width: 52px;
+    height: 30px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    padding: 0 6px;
+    font: inherit;
+    font-size: 12px;
+  }
+  .light-rgb input:disabled { opacity: 0.4; }
+  .light-color-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+  .light-palette-wrap {
+    flex: 1;
+    min-height: 180px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #111;
+  }
+  .light-palette-wrap.is-disabled { opacity: 0.4; pointer-events: none; }
+  #lightPalette { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  .light-bright, .light-speed { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+  .light-bright.is-disabled, .light-speed.is-disabled { opacity: 0.4; pointer-events: none; }
+  .light-bright input, .light-speed input { flex: 1; margin: 0; accent-color: #8d8d8d; }
+  .light-bright em, .light-speed em { font-style: normal; color: var(--ink); min-width: 42px; text-align: right; font-size: 12px; }
+  .keys-top { display: flex; align-items: flex-start; gap: 10px; }
+  .main-keys, .nav-keys, .media-keys { display: flex; flex-direction: column; gap: 6px; }
+  .nav-keys { padding-top: 36px; }
+  .media-keys { margin-top: 14px; align-items: flex-start; }
+  .media-keys .tag { color: var(--muted); font-size: 12px; height: 18px; line-height: 18px; }
+  .krow { display: flex; gap: 4px; align-items: center; min-height: 30px; }
+  .gap { width: 10px; flex: none; }
+  .keycap {
+    height: 30px;
+    min-width: 32px;
+    padding: 0 4px;
+    border-radius: 6px;
+    background: #fff;
+    border: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--ink);
+  }
+  .keycap:hover { background: var(--hover); }
+  .keycap:focus, .keycap:focus-visible { outline: none; }
+  .keycap.w2 { min-width: 46px; }
+  .keycap.w3 { min-width: 58px; }
+  .keycap.space { min-width: 128px; }
+  .keycap.picked, .keycap.on { background: #efefef; }
+  .krow > span.keycap { visibility: hidden; }
+  .clear-key {
+    height: 30px;
+    margin-top: 10px;
+    padding: 0 12px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: #fff;
+  }
+  .image-tools { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .image-tools span { color: var(--muted); font-size: 12px; }
+  #imageSend { height: 30px; padding: 0 8px; font-size: 12px; border-radius: 6px; }
+  #imagePanel {
+    width: 100%;
+    margin-top: 8px;
+    padding: 8px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  #imagePreview {
+    display: block;
+    width: 128px;
+    height: 95px;
+    background: #000;
+    border: 1px solid var(--line);
+    object-fit: contain;
+  }
+</style>
+</head>
+<body>
+<header>
+  <strong>AI-KBD</strong>
+  <div class="layers" id="layers">
+    <div class="settings" id="settings">
+      <button class="settings-btn" id="settingsBtn" type="button" data-i18n="settings">设置</button>
+      <div class="settings-menu" id="settingsMenu" hidden>
+        <div class="settings-lang">
+          <span data-i18n="language">语言</span>
+          <button type="button" data-set-lang="zh">中文</button>
+          <button type="button" data-set-lang="en">English</button>
+        </div>
+        <div class="settings-lang">
+          <span data-i18n="autostart">开机自动启动</span>
+          <button type="button" data-autostart="1" data-i18n="yes">是</button>
+          <button type="button" data-autostart="0" data-i18n="no">否</button>
+        </div>
+        <button type="button" id="menuFactory" data-i18n="factory">恢复出厂设置</button>
+        <button type="button" id="menuSite" data-i18n="website">官网</button>
+      </div>
+    </div>
+  </div>
+  <button class="link" id="linkBtn" type="button">连接键盘</button>
+</header>
+<main>
+  <div class="side">
+  <div class="head">
+    <div class="layer-name">
+      <b id="title">Claude</b><span data-i18n="currentLayer">当前层</span>
+    </div>
+    <div class="bat-read" data-i18n-title="batTitle" title="键盘电量">
+      <div class="bat" id="bat"><i id="batFill"></i></div>
+      <em id="batPct">--%</em>
+    </div>
+  </div>
+  <div id="imageBox" hidden>
+    <div class="image-tools">
+      <button class="ghost" id="imageBtn" type="button" data-i18n="upload">上传屏幕图</button>
+      <input id="imageFile" type="file" accept="image/png" hidden>
+      <button class="ghost" id="imageSend" type="button" data-i18n="sendImage">发到键盘</button>
+      <span>128×95 PNG</span>
+    </div>
+    <div id="imagePanel">
+      <div data-i18n="preview">屏幕图片预览（128×95）</div>
+      <img id="imagePreview" alt="">
+    </div>
+  </div>
+  <div id="usageBox">
+    <div class="bar" id="bar">
+      <div class="fill" id="fill"></div>
+      <b data-i18n="remaining">余量</b>
+      <em id="pct">--%</em>
+    </div>
+    <div class="reset-row">
+      <div class="reset"><span data-i18n="resetTime">重置时间</span><strong id="reset">—</strong></div>
+      <button class="ghost" id="refreshBtn" type="button" data-i18n="refreshUsage">刷新用量</button>
+    </div>
+    <p class="plain" id="note"></p>
+  </div>
+  <div id="plainBox" hidden>
+    <p class="plain" data-i18n="plain">这一层没有余量和重置时间。键盘屏幕是黑色的，只显示蓝牙图标、层名称和电量。</p>
+  </div>
+  <div class="keymap">
+    <div class="pad-map" id="board">
+      <img class="pad-art" src="assets/pad.png" alt="键盘布局" data-i18n-alt="layoutAlt" draggable="false">
+      <img class="wheel-label" src="assets/wheel-zh.png" alt="" draggable="false">
+      <img class="wheel-en" src="assets/wheel-en.png" alt="" draggable="false">
+      <button class="hot hot-k1" type="button" data-slot="K1"><small>K1</small><b id="valK1"></b></button>
+      <button class="hot hot-k2" type="button" data-slot="K2"><small>K2</small><b id="valK2"></b></button>
+      <button class="hot hot-k3" type="button" data-slot="K3"><small>K3</small><b id="valK3"></b></button>
+      <button class="hot hot-enc-cw" type="button" data-slot="up" data-i18n-aria="dialUp" aria-label="顺时针"><em class="wheel-val" id="valUp"></em></button>
+      <button class="hot hot-enc-ccw" type="button" data-slot="down" data-i18n-aria="dialDown" aria-label="逆时针"><em class="wheel-val" id="valDown"></em></button>
+      <button class="hot hot-wheel" type="button" data-slot="dial" data-i18n-aria="dial" aria-label="拨轮"></button>
+    </div>
+  </div>
+  </div>
+  <div class="picker">
+      <div class="tabs" id="tabs">
+        <button type="button" data-tab="single" class="on" data-i18n="tabSingle">单键</button>
+        <button type="button" data-tab="combo" data-i18n="tabCombo">组合键</button>
+        <button type="button" data-tab="macro" data-i18n="tabMacro">宏编程</button>
+        <button type="button" data-tab="light" data-i18n="tabLight">灯光</button>
+      </div>
+      <p class="hint" id="keyHint">点左侧 K1、K2、K3 或拨轮，再点下面的单键。</p>
+      <div id="keyBoard">
+        <div class="keys-top">
+          <div class="main-keys" id="mainKeys"></div>
+          <div class="nav-keys" id="navKeys"></div>
+        </div>
+        <div class="keys-bottom">
+          <div class="media-keys" id="mediaKeys"></div>
+          <div class="keys-side">
+          <div class="macro-panel" id="macroPanel">
+            <div class="macro-bar">
+              <button type="button" class="macro-slot on" id="macroSlot">第1键 未设置</button>
+              <label class="macro-gap"><span data-i18n="gap">间隔</span> <input id="macroDelay" type="number" min="10" max="2500" step="10" value="100"> ms</label>
+              <button type="button" class="macro-slot" id="macroAdd" data-i18n="add">增加</button>
+              <button type="button" class="macro-slot" id="macroDel" data-i18n="del">删除</button>
+            </div>
+            <div class="macro-flow" id="macroList"></div>
+          </div>
+          <div class="mouse-keys" id="mouseKeys"></div>
+          </div>
+        </div>
+        <button class="clear-key" id="clearKey" type="button" data-i18n="clear">清空</button>
+      </div>
+      <div class="light-panel" id="lightPanel">
+        <div class="light-layout">
+          <div class="light-modes" id="lightModes">
+            <button type="button" data-mode="regular" class="on" data-i18n="modeRegular">常规灯效</button>
+            <button type="button" data-mode="event" data-i18n="modeEvent">事件灯效</button>
+            <button type="button" data-mode="off" data-i18n="modeOff">关闭</button>
+          </div>
+          <div class="light-studio">
+            <div class="light-events" id="lightEvents">
+              <button type="button" data-event="idle" disabled data-i18n="evIdle">无任务</button>
+              <button type="button" data-event="busy" disabled data-i18n="evBusy">任务中</button>
+              <button type="button" data-event="done" disabled data-i18n="evDone">任务结束</button>
+            </div>
+            <p class="light-note" id="lightNote"></p>
+            <div class="light-studio-body">
+              <div class="light-left-col">
+                <div class="light-fx" id="lightFx">
+                  <button type="button" data-fx="solid" class="on" data-i18n="fxSolid">单色常亮</button>
+                  <button type="button" data-fx="breathe" data-i18n="fxBreathe">单色呼吸</button>
+                  <button type="button" data-fx="marquee" data-i18n="fxMarquee">单色跑马</button>
+                  <button type="button" data-fx="rainbow" data-i18n="fxRainbow">幻彩</button>
+                </div>
+                <div class="light-preview-row">
+                  <i class="light-swatch" id="lightSwatch"></i>
+                  <div class="light-rgb">
+                    <label>R <input id="lightR" type="number" min="0" max="255" step="1" value="0"></label>
+                    <label>G <input id="lightG" type="number" min="0" max="255" step="1" value="255"></label>
+                    <label>B <input id="lightB" type="number" min="0" max="255" step="1" value="0"></label>
+                  </div>
+                </div>
+              </div>
+              <div class="light-color-col">
+                <div class="light-palette-wrap" id="lightPaletteWrap">
+                  <canvas id="lightPalette" width="360" height="220"></canvas>
+                </div>
+                <label class="light-bright" id="lightBrightRow"><span data-i18n="bright">亮度</span>
+                  <input id="lightBright" type="range" min="0" max="100" step="1" value="100">
+                  <em id="lightBrightVal">100%</em>
+                </label>
+                <label class="light-speed is-disabled" id="lightSpeedRow"><span data-i18n="time">时间</span>
+                  <input id="lightSpeed" type="range" min="0" max="5" step="0.1" value="2.5" disabled>
+                  <em id="lightSpeedVal">2.5s</em>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="factory-row">
+        <button class="ghost" id="factoryBtn" type="button" data-i18n="factory">恢复出厂设置</button>
+      </div>
+  </div>
+</main>
+<footer>
+  <div class="foot-main">
+    <div id="status">正在查找键盘。</div>
+    <div data-i18n="foot">前三层从本机的 Claude、Codex、Cursor 登录读取。余量和键值要插 USB。事件灯效在蓝牙下也能写。键盘上的层用电源键切换。</div>
+  </div>
+  <label class="power-set">
+    <span data-i18n="powerLead">节能设置：</span>
+    <input id="sleepMin" type="number" min="0" max="999" step="1" value="0" data-i18n-aria="sleepAria" aria-label="休眠分钟">
+    <span data-i18n="powerSleep">分钟后休眠，</span>
+    <input id="offMin" type="number" min="0" max="999" step="1" value="0" data-i18n-aria="offAria" aria-label="关机分钟">
+    <span data-i18n="powerOff">分钟后关机。0为不休眠不关机。</span>
+  </label>
+</footer>
+<div class="ask" id="ask" hidden>
+  <div class="ask-card" role="dialog" aria-modal="true" aria-labelledby="askText">
+    <p id="askText" data-i18n="askBody">恢复出厂设置会清空键位、灯光、屏幕图和休眠时间，并回到第一层。</p>
+    <div class="ask-actions">
+      <button class="ghost" id="askNo" type="button" data-i18n="no">否</button>
+      <button class="ghost ask-yes" id="askYes" type="button" data-i18n="yes">是</button>
+    </div>
+  </div>
+</div>
+<script src="renderer.js"></script>
+</body>
+</html>
