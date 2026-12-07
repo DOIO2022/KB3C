@@ -23,8 +23,8 @@ extern BT_CONFIG bt_cfg;
 #define AI_FW_STAMP  0xC8   /* 禁止开机误长按关机；ADKEY 须先空闲才允许 POWER 关机 */
 #define AI_VOL_DN    0xF1
 #define AI_VOL_UP    0xF2
-#define AI_KEY_2     0x1F
-#define AI_KEY_3     0x20
+#define AI_KEY_ENTER 0x28   /* HID 回车 */
+#define AI_KEY_ESC   0x29   /* HID Esc */
 #define AI_KEY_H     0x0B
 #define AI_MOD_GUI   0x08
 #define AI_BAT_PIN   IO_PORTA_04
@@ -574,9 +574,9 @@ static void default_keys(void)
         s_k1[i].mod = 0;
         s_k1[i].code = 0;
         s_k2[i].mod = 0;
-        s_k2[i].code = AI_KEY_2;
+        s_k2[i].code = AI_KEY_ENTER;
         s_k3[i].mod = 0;
-        s_k3[i].code = AI_KEY_3;
+        s_k3[i].code = AI_KEY_ESC;
         s_ccw[i].mod = 0;
         s_ccw[i].code = AI_VOL_UP;
         s_cw[i].mod = 0;

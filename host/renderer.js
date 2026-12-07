@@ -369,8 +369,8 @@ let keymap = loadKeymap();
 function blankKeys() {
   return {
     K1: { mod: 0, code: 0 },
-    K2: { mod: 0, code: 0x1F },
-    K3: { mod: 0, code: 0x20 },
+    K2: { mod: 0, code: 0x28 },
+    K3: { mod: 0, code: 0x29 },
     down: { mod: 0, code: 0xF2 },
     up: { mod: 0, code: 0xF1 }
   };
