@@ -1,0 +1,13 @@
+Required Notice: Copyright DOIO (https://github.com/DOIO2022/KB3C). The KB3C original code is licensed under the PolyForm Noncommercial License 1.0.0. Commercial use is not permitted without a separate license from DOIO.
+
+KB3C 源码公开，但限制商业用途。
+
+DOIO 原创部分采用 PolyForm Noncommercial License 1.0.0（见仓库根目录 LICENSE，原文 https://polyformproject.org/licenses/noncommercial/1.0.0）。在该许可允许的非商业目的下，可以查看、使用、修改和再分发这些代码，并须保留 LICENSE 与本说明。商业用途不在许可范围内，包括用于出售、收费产品、公司产品或量产，须另行取得 DOIO 的书面授权。
+
+本许可只覆盖下列 DOIO 原创文件：
+
+- apps/soundbox/aikbd/
+- host/
+- index.html
+
+仓库中的其他文件不因本说明而改变许可。杰理 AC696N SDK、FreeRTOS，以及各自文件中已有版权声明的第三方代码，仍按其原许可使用。DOIO 不授予这些第三方代码任何额外权利。
