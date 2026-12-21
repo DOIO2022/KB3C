@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KB3C</title>
+  <style>
+    :root { --fit: 1; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; background: #9da6b0; }
+    body { overflow: hidden; }
+    button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+    button:focus-visible { outline: 2px solid #f0c23a; outline-offset: 2px; }
+    img { display: block; max-width: none; }
+
+    .viewport {
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #b7c2cc;
+    }
+    .stage {
+      width: 1024px;
+      height: 523px;
+      position: relative;
+      flex: none;
+      transform: scale(var(--fit));
+      transform-origin: center center;
+      overflow: hidden;
+      background: linear-gradient(180deg, #c5d2dc 0%, #b7c4ce 46%, #9aa3ad 100%);
+      font-family: "Noto Sans CJK SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    .rail {
+      position: absolute;
+      left: 0; top: 0;
+      width: 149px; height: 523px;
+      background: #050505;
+      z-index: 4;
+    }
+    .brand {
+      position: absolute;
+      left: 45px; top: 28px;
+      width: 58px; height: auto;
+      cursor: pointer;
+    }
+    .brand img {
+      width: 100%;
+      height: auto;
+      pointer-events: none;
+    }
+    .apps {
+      position: absolute;
+      left: 0; right: 0; top: 74px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 23px;
+    }
+    .app {
+      width: 120px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .app-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transform-origin: center center;
+      transition: transform 140ms ease;
+    }
+    .app:hover .app-item,
+    .app:focus-visible .app-item,
+    .app.is-on .app-item {
+      transform: scale(1.32);
+    }
+    .app .ico { width: 21px; height: 21px; object-fit: contain; }
+    .app .lab { height: 8px; width: auto; object-fit: contain; opacity: .92; }
+    .app[data-layer="Codex"] .lab { transform: translateX(5.2px); }
+    .app[data-layer="Claude"] .lab { transform: translateX(4px); }
+    .app.is-on .lab {
+      filter: brightness(1.05) sepia(1) saturate(8) hue-rotate(2deg);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .app-item { transition: none; }
+    }
+    .reset {
+      position: absolute;
+      left: 35.5px; top: 461px;
+      width: 78px; height: 36px;
+    }
+    .ver {
+      position: absolute;
+      right: 8px;
+      top: 502.5px;
+      color: #8d8d8d;
+      font-size: 10px;
+      line-height: 1;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      user-select: none;
+    }
+    .reset img {
+      position: absolute;
+      top: 0;
+      height: 100%;
+      pointer-events: none;
+    }
+    .reset .reset-r {
+      left: 50%;
+      width: auto;
+      transform: translateX(-50%);
+    }
+    .reset .reset-wide {
+      left: 0;
+      width: 100%;
+      object-fit: contain;
+      opacity: 0;
+    }
+    .reset:hover .reset-r,
+    .reset:focus-visible .reset-r { opacity: 0; }
+    .reset:hover .reset-zh,
+    .reset:focus-visible .reset-zh { opacity: 1; }
+    body.lang-en .reset:hover .reset-zh,
+    body.lang-en .reset:focus-visible .reset-zh { opacity: 0; }
+    body.lang-en .reset:hover .reset-en,
+    body.lang-en .reset:focus-visible .reset-en { opacity: 1; }
+
+    .device {
+      position: absolute;
+      left: 207px; top: 67px;
+      width: 117px; height: 430px;
+      z-index: 2;
+    }
+    .device .product { position: relative; z-index: 1; width: 100%; height: 100%; object-fit: fill; }
+    .device .scroll {
+      position: absolute;
+      left: -45.4px;
+      top: -28.7px;
+      width: 282.7px;
+      height: 213.6px;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .keyhit, .dialhit {
+      position: absolute;
+      background: transparent;
+    }
+    .keyhit { left: 18%; width: 64%; }
+    .dialhit { top: 4.2%; width: 18%; height: 7%; border-radius: 50%; }
+    .dialhit.is-on { box-shadow: inset 0 0 0 2px #f0c033; }
+
+    .calls { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+    .call {
+      position: absolute;
+      pointer-events: auto;
+      height: 31px;
+      width: 153px;
+    }
+    .call.dial-box { width: 95px; }
+    .call.dial-box .pick-label { left: 34%; right: 8%; }
+    .call img, .select-box img { width: 100%; height: 100%; object-fit: fill; }
+    .call .on, .select-box .pick-on { display: none; }
+    .call.is-on .off, .select-box.is-on .pick-off { display: none; }
+    .call.is-on .on, .select-box.is-on .pick-on { display: block; }
+    .select-box .pick-label {
+      position: absolute;
+      top: 12%;
+      bottom: 12%;
+      left: 59.5%;
+      right: 6%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-family: "Franklin Gothic Demi", "ITC Franklin Gothic", "URW Gothic", "Noto Sans CJK SC", sans-serif;
+      font-style: italic;
+      font-weight: 500;
+      line-height: 1;
+      pointer-events: none;
+    }
+    .select-box .pick-label em {
+      display: block;
+      max-width: 100%;
+      overflow: visible;
+      white-space: nowrap;
+      font-style: inherit;
+      font-weight: inherit;
+    }
+
+    .panel {
+      position: absolute;
+      left: 473px; top: 28px;
+      width: 502px; height: 480px;
+      z-index: 2;
+    }
+    .tabs {
+      position: absolute;
+      left: 0; right: 0;
+      top: 4px;
+      height: 40px;
+      z-index: 2;
+      display: flex;
+      justify-content: center;
+    }
+    .tab-row {
+      position: relative;
+      width: 468px;
+      height: 40px;
+    }
+    .tab {
+      position: absolute;
+      top: 6px;
+      width: 128px;
+      height: 29px;
+    }
+    .tab img { position: absolute; left: 0; top: 0; width: 100%; height: auto; }
+    .tab .on { display: none; }
+    .tab.is-on { top: 4px; width: 136px; height: 31px; z-index: 2; }
+    .tab.is-on .off { display: none; }
+    .tab.is-on .on { display: block; }
+    .tab span {
+      position: absolute;
+      left: 0; right: 0; top: 7px;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: #d8d8d8;
+      pointer-events: none;
+      letter-spacing: .5px;
+    }
+    .tab.is-on span { color: #2a2a2a; top: 8px; }
+
+    .bar {
+      position: absolute;
+      left: 0; top: 35px;
+      width: 502px; height: 32px;
+      z-index: 3;
+      object-fit: fill;
+    }
+    .mark {
+      position: absolute;
+      left: 206px;
+      top: 48px;
+      width: 90px;
+      height: 3px;
+      border-radius: 2px;
+      background: #f0c033;
+      box-shadow: 0 0 8px rgba(240, 192, 51, .9);
+      z-index: 4;
+      pointer-events: none;
+      opacity: 0;
+    }
+    .mark.is-on { opacity: 1; }
+    .paper-slot {
+      position: absolute;
+      left: 28px; top: 64px;
+      width: 446px; height: 349px;
+      z-index: 1;
+    }
+    .paper-slot.tearing,
+    .paper-slot.feeding {
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .paper-slot.tearing { overflow: visible; }
+    .paper-slot.feeding {
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+    .paper-slot.feeding .paper {
+      flex: none;
+      height: 349px;
+    }
+    .paper {
+      position: relative;
+      width: 446px; height: 349px;
+      background: #fff;
+      overflow: hidden;
+      filter: drop-shadow(0 8px 10px rgba(40, 52, 64, .14));
+      -webkit-mask:
+        linear-gradient(#000 0 0) top / 100% calc(100% - 7px) no-repeat,
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M0 0 H14 L7 9 Z' fill='%23000'/%3E%3C/svg%3E") bottom / 14px 9px repeat-x;
+      mask:
+        linear-gradient(#000 0 0) top / 100% calc(100% - 7px) no-repeat,
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M0 0 H14 L7 9 Z' fill='%23000'/%3E%3C/svg%3E") bottom / 14px 9px repeat-x;
+    }
+    .paper.tear-out {
+      transform-origin: 50% 0;
+      animation: paper-tear 460ms cubic-bezier(0.2, 0.7, 0.25, 1) forwards;
+    }
+    @keyframes paper-tear {
+      0% { transform: translate3d(0, 0, 0) rotate(0deg); }
+      24% { transform: translate3d(0, 16px, 0) rotate(-1.4deg); }
+      100% { transform: translate3d(26px, 128%, 0) rotate(6deg); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .paper.tear-out { animation: none; }
+    }
+    .shade-pages {
+      position: absolute;
+      inset: 8px 8px 16px;
+      font-size: 12px;
+    }
+    .shade-page {
+      position: absolute;
+      inset: 0;
+      display: none;
+      overflow: auto;
+      color: #171717;
+      font-family: "Franklin Gothic Demi", "ITC Franklin Gothic", "URW Gothic", "Noto Sans CJK SC", sans-serif;
+      font-style: italic;
+      font-weight: 500;
+      line-height: 1.3;
+      --shade-key: 11px;
+      font-size: 11px;
+    }
+    .shade-page.is-on { display: block; }
+    .shade-page[data-page="3"].is-on { display: flex; flex-direction: column; }
+    .shade-page .hint { margin: 0 0 0.35em; color: #6b6b6b; font-size: 0.92em; line-height: 1.3; }
+    .shade-page .keys-top { display: flex; gap: 6px; align-items: flex-start; }
+    .shade-page .main-keys, .shade-page .nav-keys, .shade-page .media { display: flex; flex-direction: column; gap: 3px; }
+    .shade-page .main-keys { flex: none; }
+    .shade-page .nav-keys { padding-top: 22px; flex: none; }
+    .shade-page .keys-bottom { display: flex; gap: 10px; align-items: flex-start; margin-top: 6px; }
+    .shade-page .krow { display: flex; gap: 2px; align-items: center; min-height: 18px; }
+    .shade-page .kgap { width: 5px; flex: none; }
+    .shade-page .keycap {
+      display: inline-flex; align-items: center; justify-content: center;
+      height: 18px; width: 20px; min-width: 20px; padding: 0;
+      border-radius: 3px; border: 1px solid #e4e4e4; background: #fff;
+      font-size: 8px; line-height: 1; white-space: nowrap; overflow: hidden; cursor: pointer; flex: none;
+    }
+    .shade-page .keycap.w2 { width: 28px; min-width: 28px; }
+    .shade-page .keycap.w3 { width: 34px; min-width: 34px; }
+    .shade-page .keycap.space { width: 62px; min-width: 62px; }
+    .shade-page .nav-keys .keycap { width: 26px; min-width: 26px; }
+    .shade-page .media .keycap, .shade-page .mouse .keycap, .shade-page .macro-bar .keycap { width: auto; min-width: 36px; padding: 0 4px; }
+    .shade-page .keycap.pad { visibility: hidden; }
+    .shade-page .keycap.on { background: #efefef; }
+    .shade-page .keycap.picked { box-shadow: inset 0 0 0 2px #f8c038; }
+    .shade-page[data-page="0"] .mod { opacity: 0.35; }
+    .shade-page .tag { color: #6b6b6b; font-size: 10px; height: 14px; line-height: 14px; }
+    .shade-page .side { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+    .shade-page[data-page="2"] .side { flex: 1; align-items: stretch; }
+    .shade-page .macro {
+      display: flex; flex-direction: column; height: 78px; margin-top: 22px;
+      border: 1px solid #e4e4e4; border-radius: 0.45em; background: #fafafa; padding: 0.3em 0.4em; min-width: 0;
+    }
+    .shade-page .macro-bar { display: flex; align-items: center; gap: 0.3em; flex: none; flex-wrap: wrap; }
+    .shade-page .macro-bar .field, .shade-page .field {
+      width: 3.2em; height: 1.6em; border: 1px solid #e4e4e4; border-radius: 0.3em; background: #fff; text-align: center; font: inherit;
+    }
+    .shade-page .macro-flow { display: flex; flex-direction: column; gap: 0.22em; overflow: auto; flex: 1; min-height: 0; margin-top: 0.28em; }
+    .shade-page .macro-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 0.12em; }
+    .shade-page .macro-node { min-width: 0; }
+    .shade-page .macro-node .keycap { width: 100%; justify-content: flex-start; overflow: hidden; text-overflow: ellipsis; }
+    .shade-page .macro-bridge { display: inline-flex; align-items: center; color: #6b6b6b; font-size: 0.68em; white-space: nowrap; }
+    .shade-page .macro-bridge i { display: block; width: 0.45em; border-top: 1px solid #d0d0d0; }
+    .shade-page .mouse { margin-top: 0.3em; }
+    .other-subs { display: flex; gap: 6px; margin: 0 0 8px; }
+    .other-subs button {
+      height: 22px; padding: 0 10px; border-radius: 11px; border: 1px solid #d8d8d8; background: #f4f4f4; font-size: 11px; font-weight: 700;
+    }
+    .other-subs button.is-on { background: #f0c033; border-color: #f0c033; color: #2a2a2a; }
+    .other-pane { display: none; min-height: 0; }
+    .other-pane.is-on { display: flex; flex-direction: column; flex: 1; }
+    .shade-page .light { flex: 1; min-height: 0; display: flex; gap: 0.45em; }
+    .shade-page .modes { width: 6em; flex: none; display: flex; flex-direction: column; gap: 0.35em; padding: 0.4em; border: 1px solid #e4e4e4; border-radius: 0.45em; background: #f6f6f6; }
+    .shade-page .modes .keycap, .shade-page .fx > .keycap { width: 100%; }
+    .shade-page .studio { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3em; padding: 0.4em; border: 1px solid #e4e4e4; border-radius: 0.45em; }
+    .shade-page .events { display: flex; gap: 0.3em; }
+    .shade-page .events .keycap { flex: 1; }
+    .shade-page .studio-body { flex: 1; min-height: 0; display: flex; gap: 0.45em; }
+    .shade-page .fx { width: 7em; flex: none; display: flex; flex-direction: column; gap: 0.28em; }
+    .shade-page .rgb-row { display: flex; align-items: center; gap: 0.3em; margin-top: auto; }
+    .shade-page .swatch { width: 1.7em; height: 1.7em; border-radius: 0.3em; border: 1px solid #e4e4e4; background: #00ff00; flex: none; }
+    .shade-page .rgb-fields { display: flex; flex-direction: column; gap: 0.12em; color: #6b6b6b; font-size: 0.75em; }
+    .shade-page .rgb-fields input { width: 2.4em; border: 1px solid #e4e4e4; border-radius: 0.25em; text-align: center; font: inherit; }
+    .shade-page .color-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.28em; }
+    .shade-page .palette {
+      flex: 1; min-height: 4em; border: 1px solid #e4e4e4; border-radius: 0.4em; cursor: pointer;
+      background: linear-gradient(to bottom, transparent, #000), linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+    }
+    .shade-page .slide { display: flex; align-items: center; gap: 0.3em; color: #6b6b6b; font-size: 0.82em; }
+    .shade-page .slide em { font-style: inherit; min-width: 2.6em; text-align: right; color: #171717; }
+    .shade-page .slide .bar { position: relative; left: auto; top: auto; flex: 1; width: auto; min-width: 0; height: 0.28em; border-radius: 1em; background: #e3e3e3; cursor: pointer; }
+    .shade-page .slide .bar i { position: absolute; top: 50%; width: 0.7em; height: 0.7em; margin-top: -0.35em; border-radius: 50%; background: #8d8d8d; }
+    .shade-page .dim { opacity: 0.4; }
+    .shade-page .sec { margin: 0 0 0.55em; padding-bottom: 0.1em; border-bottom: 1px solid #171717; font-size: 1em; font-weight: 600; }
+    .shade-page .power-line { display: flex; align-items: center; flex-wrap: wrap; gap: 0.35em; margin: 0 0 0.8em; }
+    .shade-page .power-line input { width: 2.6em; height: 1.6em; border: 1px solid #e4e4e4; border-radius: 0.3em; text-align: center; font: inherit; }
+    .shade-page .lcd {
+      position: relative; width: 11.2em; height: 11.2em; margin: 0.2em 0 0; background: #000; border-radius: 0.22em; overflow: hidden;
+      box-shadow: 0 0 0 0.16em #2c2c2c, 0 0 0 0.26em #141414; color: #fff; font-style: normal; container-type: size;
+    }
+    .shade-page .lcd-head { position: absolute; left: 0; right: 0; top: 4.6%; height: 11.3%; }
+    .shade-page .lcd-bt { position: absolute; left: 3.125%; bottom: 0; width: 16%; height: 9.6cqh; display: flex; align-items: flex-end; color: #9a9a9a; }
+    .shade-page .lcd-bt svg { flex: 0 0 42%; height: 78%; width: auto; display: block; }
+    .shade-page .lcd-bt b { flex: 1; margin-left: 6%; font-weight: 700; font-size: 9.6cqh; line-height: 1; text-align: center; }
+    .shade-page .lcd-bt path { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+    .shade-page .lcd-bt.is-on { color: #319ada; }
+    .shade-page .lcd-name { position: absolute; left: 26.5625%; bottom: 0; top: auto; max-width: 51.5%; overflow: visible; font-weight: 700; font-size: 9.6cqh; line-height: 1; white-space: nowrap; }
+    .shade-page .lcd-name.is-grok { left: 21.1%; }
+    .shade-page .lcd-bat { position: absolute; left: 78.125%; bottom: 0.2cqh; width: 18.75%; height: 9.375cqh; }
+    .shade-page .lcd-bat svg { display: block; width: 100%; height: 100%; }
+    .shade-page .lcd-bar { position: absolute; left: 6.25%; top: 26.5%; width: 87.5%; height: 11.7%; background: #fff; }
+    .shade-page .lcd-bar i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(-45deg, #399621 0 1px, #7bca42 1px 2px); }
+    .shade-page .lcd-pct { position: absolute; left: 48%; top: 41%; font-weight: 700; font-size: 1.05em; line-height: 1; }
+    .shade-page .lcd-date { position: absolute; left: 6.25%; top: 74.2%; width: 87.5%; height: 15.6%; display: flex; align-items: center; justify-content: center; background: #73e373; color: #fff; font-size: 0.72em; }
+    .shade-page .lcd-art { position: absolute; left: 0; top: 25.8%; width: 100%; height: 74.2%; object-fit: fill; background: #000; }
+    .shade-page .lcd-quota[hidden], .shade-page .lcd-date[hidden], .shade-page .lcd-art[hidden] { display: none; }
+    .shade-page .screen-tools { position: relative; display: flex; align-items: center; gap: 0.5em; margin-top: 0.7em; flex-wrap: wrap; }
+    .shade-page .screen-tools .keycap { width: auto; min-width: 0; height: 1.8em; padding: 0 0.9em; font-weight: 700; }
+    .shade-page .screen-tools .hint { margin: 0; font-size: 0.78em; }
+    .shade-page .upload-tip { display: none; position: absolute; left: 0; top: calc(100% + 0.3em); padding: 0.3em 0.5em; border-radius: 0.3em; background: #171717; color: #fff; font-size: 0.78em; white-space: nowrap; }
+    .shade-page.is-auto [data-act="upload"]:hover + .upload-tip { display: block; }
+
+    .pills {
+      position: absolute;
+      right: 49px;
+      top: 473px;
+      display: flex;
+      gap: 8px;
+      z-index: 3;
+    }
+    .mini-slot { position: relative; width: 86px; height: 24px; }
+    .mini-slot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+    .mini-slot .slot-on { opacity: 0; }
+    .mini-slot.is-on .slot-off { opacity: 0; }
+    .mini-slot.is-on .slot-on { opacity: 1; }
+    .mini-slot .slot-label {
+      position: absolute; inset: 0; z-index: 1; display: flex; align-items: center; justify-content: center;
+      color: #fff; font-size: 11px; font-weight: 700; white-space: nowrap;
+    }
+    .mini-slot .when-on { display: none; }
+    .mini-slot.is-on .when-off { display: none; }
+    .mini-slot.is-on .when-on { display: flex; gap: 0.4em; }
+    .mini-slot .when-on span.is-choice { text-decoration: underline; }
+    .mini-slot[data-kind="link"]:not(.is-on) .slot-off { opacity: 0; }
+    .mini-slot[data-kind="link"]:not(.is-on) .slot-on { opacity: 1; }
+    .mini-slot[data-kind="link"]:not(.is-on) {
+      transform-origin: center bottom;
+      animation: link-prompt 1.2s ease-in-out infinite;
+    }
+    @keyframes link-prompt {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.18); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .mini-slot[data-kind="link"]:not(.is-on) { animation: none; }
+    }
+    .status {
+      position: absolute; left: 350px; right: 36px; top: 498px;
+      margin: 0; text-align: left; font-size: 11px; color: #3d4852; pointer-events: none;
+    }
+
+    .ask {
+      position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+      background: rgba(17, 18, 20, 0.28);
+    }
+    .ask[hidden] { display: none; }
+    .ask-card {
+      width: min(420px, calc(100vw - 48px)); padding: 22px 22px 16px; background: #fff; border-radius: 16px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18); color: #111; font-size: 15px; line-height: 1.5;
+    }
+    .ask-card p { margin: 0 0 16px; }
+    .ask-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .ask-actions button { height: 34px; padding: 0 14px; border: 1px solid #e6e6e6; border-radius: 10px; background: #fff; }
+    .ask-actions .ask-yes { background: #f8c038; border-color: #f8c038; color: #fff; }
+    .ask-actions button:disabled { opacity: 0.45; cursor: default; }
+  </style>
+</head>
+<body>
+  <div class="viewport">
+    <div class="stage" id="stage" data-layer="Custom1">
+      <aside class="rail">
+        <button class="brand home-btn" type="button" aria-label="主页">
+          <img src="assets/logo-gold.png" alt="DOIO">
+        </button>
+        <nav class="apps" aria-label="配置层">
+          <button class="app" type="button" data-layer="Claude"><span class="app-item"><img class="ico" src="assets/icon-claude.png" alt=""><img class="lab" src="assets/label-claude.png" alt="Claude"></span></button>
+          <button class="app" type="button" data-layer="Codex"><span class="app-item"><img class="ico" src="assets/icon-codex.png" alt=""><img class="lab" src="assets/label-codex.png" alt="Codex"></span></button>
+          <button class="app" type="button" data-layer="Cursor"><span class="app-item"><img class="ico" src="assets/icon-cursor.png" alt=""><img class="lab" src="assets/label-cursor.png?v=grokbuild" alt="Cursor"></span></button>
+          <button class="app is-on" type="button" data-layer="Custom1"><span class="app-item"><img class="ico" src="assets/icon-rocket.png" alt=""><img class="lab" src="assets/label-custom1.png" alt="Custom1"></span></button>
+          <button class="app" type="button" data-layer="Custom2"><span class="app-item"><img class="ico" src="assets/icon-capsule.png" alt=""><img class="lab" src="assets/label-custom2.png" alt="Custom2"></span></button>
+          <button class="app" type="button" data-layer="Custom3"><span class="app-item"><img class="ico" src="assets/icon-clip.png" alt=""><img class="lab" src="assets/label-custom3.png" alt="Custom3"></span></button>
+          <button class="app" type="button" data-layer="Custom4"><span class="app-item"><img class="ico" src="assets/icon-pen.png" alt=""><img class="lab" src="assets/label-custom4.png" alt="Custom4"></span></button>
+        </nav>
+        <button class="reset reset-btn" type="button" aria-label="恢复出厂设置">
+          <img class="reset-r" src="assets/reset-r.png" alt="" draggable="false">
+          <img class="reset-wide reset-zh" src="assets/reset-zh.png" alt="" draggable="false">
+          <img class="reset-wide reset-en" src="assets/reset-label.png" alt="" draggable="false">
+        </button>
+        <button class="ver" id="appVer" type="button" aria-label="检查版本">1.0.0</button>
+      </aside>
+
+      <div class="device">
+        <img class="scroll" src="assets/scroll.png" alt="">
+        <img class="product" src="assets/product.png" alt="DOIO">
+        <button class="dialhit" type="button" data-slot="up" aria-label="拨轮上" style="left:14%"></button>
+        <button class="dialhit" type="button" data-slot="down" aria-label="拨轮下" style="left:68%"></button>
+        <button class="keyhit" type="button" data-slot="screen" aria-label="屏幕" style="top:9%;height:20%;left:22%;width:56%"></button>
+        <button class="keyhit" type="button" data-slot="K1" aria-label="按键 1" style="top:32.6%;height:14%"></button>
+        <button class="keyhit" type="button" data-slot="K2" aria-label="按键 2" style="top:49.6%;height:14.1%"></button>
+        <button class="keyhit" type="button" data-slot="K3" aria-label="按键 3" style="top:66.7%;height:14%"></button>
+      </div>
+
+      <div class="calls">
+        <button class="call dial-box select-box" type="button" data-name="select-down" data-slot="down" aria-label="拨轮下" style="left:324px;top:108px">
+          <img class="off pick-off" src="assets/pick-gray.png" alt=""><img class="on pick-on" src="assets/pick-pink.png" alt="">
+          <span class="pick-label"><em></em></span>
+        </button>
+        <button class="call dial-box select-box" type="button" data-name="select-up" data-slot="up" aria-label="拨轮上" style="left:324px;top:145px">
+          <img class="off pick-off" src="assets/pick-gray.png" alt=""><img class="on pick-on" src="assets/pick-pink.png" alt="">
+          <span class="pick-label"><em></em></span>
+        </button>
+        <button class="call select-box is-on" type="button" data-name="select-1" data-slot="K1" style="left:266px;top:224px">
+          <img class="off pick-off" src="assets/pick-key-gray.png" alt=""><img class="on pick-on" src="assets/pick-key-pink.png" alt="">
+          <span class="pick-label"><em></em></span>
+        </button>
+        <button class="call select-box" type="button" data-name="select-2" data-slot="K2" style="left:266px;top:298px">
+          <img class="off pick-off" src="assets/pick-key-gray.png" alt=""><img class="on pick-on" src="assets/pick-key-pink.png" alt="">
+          <span class="pick-label"><em></em></span>
+        </button>
+        <button class="call select-box" type="button" data-name="select-3" data-slot="K3" style="left:266px;top:371px">
+          <img class="off pick-off" src="assets/pick-key-gray.png" alt=""><img class="on pick-on" src="assets/pick-key-pink.png" alt="">
+          <span class="pick-label"><em></em></span>
+        </button>
+      </div>
+
+      <section class="panel" aria-label="设置">
+        <div class="tabs" role="tablist">
+          <div class="tab-row">
+            <button class="tab tab-pick" type="button" role="tab" data-tab="0" style="left:0"><img class="off" src="assets/tab-off.png" alt=""><img class="on" src="assets/tab-on.png" alt=""><span class="pick-label">单键</span></button>
+            <button class="tab tab-pick is-on" type="button" role="tab" data-tab="1" style="left:110px"><img class="off" src="assets/tab-off.png" alt=""><img class="on" src="assets/tab-on.png" alt=""><span class="pick-label">组合键</span></button>
+            <button class="tab tab-pick" type="button" role="tab" data-tab="2" style="left:228px"><img class="off" src="assets/tab-off.png" alt=""><img class="on" src="assets/tab-on.png" alt=""><span class="pick-label">宏编程</span></button>
+            <button class="tab tab-pick" type="button" role="tab" data-tab="3" style="left:340px"><img class="off" src="assets/tab-off.png" alt=""><img class="on" src="assets/tab-on.png" alt=""><span class="pick-label">其他</span></button>
+          </div>
+        </div>
+        <img class="bar" src="assets/tab-bar.png" alt="">
+        <i class="mark" id="mark" aria-hidden="true"></i>
+        <div class="paper-slot"><div class="paper"><div class="shade-pages"></div></div></div>
+      </section>
+
+      <div class="pills">
+        <button class="mini-slot" type="button" data-kind="usage" aria-pressed="false" aria-label="刷新用量">
+          <img class="slot-off" src="assets/mini-slot.png" alt=""><img class="slot-on" src="assets/mini-slot-pink.png" alt="">
+          <span class="slot-label"><span class="when-off">刷新用量</span><span class="when-on">已刷新</span></span>
+        </button>
+        <button class="mini-slot" type="button" data-kind="link" aria-pressed="false" aria-label="连接键盘">
+          <img class="slot-off" src="assets/mini-slot.png" alt=""><img class="slot-on" src="assets/mini-slot-pink.png" alt="">
+          <span class="slot-label"><span class="when-off">连接键盘</span><span class="when-on">已连接</span></span>
+        </button>
+        <button class="mini-slot" type="button" data-kind="boot" aria-pressed="false" aria-label="开机启动">
+          <img class="slot-off" src="assets/mini-slot.png" alt=""><img class="slot-on" src="assets/mini-slot-pink.png" alt="">
+          <span class="slot-label"><span class="when-off">开机启动</span><span class="when-on"><span data-choice="1">是</span><span data-choice="0">否</span></span></span>
+        </button>
+        <button class="mini-slot" type="button" data-kind="lang" aria-pressed="false" aria-label="语言">
+          <img class="slot-off" src="assets/mini-slot.png" alt=""><img class="slot-on" src="assets/mini-slot-pink.png" alt="">
+          <span class="slot-label"><span class="when-off">语言</span><span class="when-on"><span data-choice="zh">中</span><span data-choice="en">EN</span></span></span>
+        </button>
+      </div>
+      <p class="status" id="statusHint">点击左侧图标切换层，点击按键旁边的选框进行设置。</p>
+    </div>
+  </div>
+  <div class="ask" id="verAsk" hidden>
+    <div class="ask-card" role="dialog" aria-modal="true" aria-labelledby="verCurrent">
+      <p id="verCurrent">现有版本：—</p>
+      <p id="verNext">可升级版本：无</p>
+      <p id="verNote" hidden></p>
+      <div class="ask-actions">
+        <button type="button" id="verNo">取消</button>
+        <button class="ask-yes" type="button" id="verYes" disabled>升级</button>
+      </div>
+    </div>
+  </div>
+  <div class="ask" id="ask" hidden>
+    <div class="ask-card" role="dialog" aria-modal="true" aria-labelledby="askText">
+      <p id="askText">恢复出厂设置会清空键位、灯光、屏幕图和休眠时间，并回到第一层。</p>
+      <div class="ask-actions">
+        <button type="button" id="askNo">否</button>
+        <button class="ask-yes" type="button" id="askYes">是</button>
+      </div>
+    </div>
+  </div>
+  <script src="kb3c.js?v=hideupload"></script>
+  <script>
+    (function () {
+      var ask = document.getElementById("ask");
+      var askText = document.getElementById("askText");
+      var askYes = document.getElementById("askYes");
+      var askNo = document.getElementById("askNo");
+      var otherPane = "light";
+
+      function fit() {
+        var scale = Math.min(window.innerWidth / 1024, window.innerHeight / 523);
+        document.documentElement.style.setProperty("--fit", String(scale));
+      }
+      function centerTabs() {
+        var row = document.querySelector(".tab-row");
+        if (!row) return;
+        var right = 0;
+        row.querySelectorAll(".tab").forEach(function (tab) {
+          right = Math.max(right, tab.offsetLeft + tab.offsetWidth);
+        });
+        if (right) row.style.width = right + "px";
+      }
+      function closeAsk() { ask.hidden = true; }
+      function showOtherPane(name) {
+        otherPane = name === "screen" ? "screen" : "light";
+        document.querySelectorAll("[data-other]").forEach(function (el) {
+          el.classList.toggle("is-on", el.dataset.other === otherPane);
+        });
+        document.querySelectorAll("[data-other-pane]").forEach(function (el) {
+          el.classList.toggle("is-on", el.dataset.otherPane === otherPane);
+        });
+      }
+      function showShadePage() {
+        var on = -1;
+        document.querySelectorAll(".tab-pick").forEach(function (el, i) {
+          if (el.classList.contains("is-on")) on = i;
+        });
+        document.querySelectorAll(".shade-page").forEach(function (page, i) {
+          page.classList.toggle("is-on", i === on);
+        });
+        if (window.KB3C) KB3C.onTab();
+        centerTabs();
+      }
+      function selectTab(index) {
+        document.querySelectorAll(".tab-pick").forEach(function (el, i) {
+          var active = i === index;
+          el.classList.toggle("is-on", active);
+          el.setAttribute("aria-selected", active ? "true" : "false");
+        });
+        showShadePage();
+      }
+      window.paperSelectTab = selectTab;
+
+      var tearBusy = false;
+      var pendingLayer = "";
+      function applyLayer(name) {
+        document.querySelectorAll(".app").forEach(function (el) {
+          el.classList.toggle("is-on", el.dataset.layer === name);
+        });
+        document.getElementById("stage").dataset.layer = name;
+        if (window.KB3C) KB3C.onLayer(name);
+      }
+      function waitFor(ms) {
+        return new Promise(function (resolve) { setTimeout(resolve, ms); });
+      }
+      function nextFrame() {
+        return new Promise(function (resolve) {
+          requestAnimationFrame(function () { requestAnimationFrame(resolve); });
+        });
+      }
+      function setLayerMark(on) {
+        var mark = document.getElementById("mark");
+        if (mark) mark.classList.toggle("is-on", !!on);
+      }
+      async function runTear() {
+        tearBusy = true;
+        setLayerMark(true);
+        var litAt = Date.now();
+        var slot = document.querySelector(".paper-slot");
+        var paper = slot.querySelector(".paper");
+        var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        try {
+          while (pendingLayer && pendingLayer !== document.getElementById("stage").dataset.layer) {
+            var name = pendingLayer;
+            pendingLayer = "";
+            if (!reduce) {
+              slot.classList.add("tearing");
+              slot.style.height = paper.offsetHeight + "px";
+              paper.classList.add("tear-out");
+              await waitFor(460);
+              paper.classList.remove("tear-out");
+              slot.classList.remove("tearing");
+            }
+            var latest = pendingLayer && pendingLayer !== document.getElementById("stage").dataset.layer ? pendingLayer : name;
+            pendingLayer = "";
+            applyLayer(latest);
+            if (!reduce) {
+              var nextHeight = paper.offsetHeight;
+              slot.classList.add("feeding");
+              slot.style.height = "18px";
+              slot.style.transition = "none";
+              await nextFrame();
+              slot.style.transition = "height 720ms steps(8, end)";
+              slot.style.height = nextHeight + "px";
+              await waitFor(740);
+              slot.classList.remove("feeding");
+              slot.style.transition = "";
+              slot.style.height = "";
+            }
+          }
+          var hold = 480 - (Date.now() - litAt);
+          if (hold > 0) await waitFor(hold);
+        } finally {
+          setLayerMark(false);
+          tearBusy = false;
+        }
+      }
+      function selectLayer(name) {
+        if (name === document.getElementById("stage").dataset.layer && !tearBusy) return;
+        pendingLayer = name;
+        if (!tearBusy) runTear();
+      }
+      window.sheetSpin = function (index) {
+        var names = ["Claude", "Codex", "Cursor", "Custom1", "Custom2", "Custom3", "Custom4"];
+        selectLayer(names[index] || "Claude");
+      };
+
+      function paintSelect(box) {
+        document.querySelectorAll(".select-box").forEach(function (el) {
+          var active = el === box;
+          el.classList.toggle("is-on", active);
+          el.setAttribute("aria-pressed", active ? "true" : "false");
+        });
+        if (window.KB3C) KB3C.onSelect(box);
+      }
+
+      function capClass(spec) {
+        var cls = ["keycap"];
+        if (spec[1] === "mod") cls.push("mod");
+        var wide = spec[1] === "mod" ? spec[3] : spec[2];
+        if (wide) cls.push(wide);
+        return cls.join(" ");
+      }
+      function rowsHtml(rows) {
+        return rows.map(function (row) {
+          if (!row.length) return '<div class="krow"></div>';
+          return '<div class="krow">' + row.map(function (spec) {
+            if (spec[0] === "gap") return '<i class="kgap"></i>';
+            if (spec[0] === "pad") return '<span class="keycap pad"></span>';
+            if (spec[0] === "act") return '<span class="keycap clear' + (spec[2] ? " " + spec[2] : "") + '" data-act="' + spec[1] + '">清空</span>';
+            if (spec[1] === "mod") return '<span class="' + capClass(spec) + '" data-mod="' + spec[2] + '">' + spec[0] + '</span>';
+            var code = typeof spec[1] === "number" ? ' data-code="' + spec[1] + '"' : "";
+            return '<span class="' + capClass(spec) + '"' + code + '>' + spec[0] + '</span>';
+          }).join("") + "</div>";
+        }).join("");
+      }
+      function buildShadePages() {
+        var main = [
+          [["Esc", 0x29], ["gap"], ["F1", 0x3A], ["F2", 0x3B], ["F3", 0x3C], ["F4", 0x3D], ["gap"], ["F5", 0x3E], ["F6", 0x3F], ["F7", 0x40], ["F8", 0x41], ["gap"], ["F9", 0x42], ["F10", 0x43], ["F11", 0x44], ["F12", 0x45]],
+          [["`", 0x35], ["1", 0x1E], ["2", 0x1F], ["3", 0x20], ["4", 0x21], ["5", 0x22], ["6", 0x23], ["7", 0x24], ["8", 0x25], ["9", 0x26], ["0", 0x27], ["-", 0x2D], ["=", 0x2E], ["Bksp", 0x2A, "w3"]],
+          [["Tab", 0x2B, "w2"], ["Q", 0x14], ["W", 0x1A], ["E", 0x08], ["R", 0x15], ["T", 0x17], ["Y", 0x1C], ["U", 0x18], ["I", 0x0C], ["O", 0x12], ["P", 0x13], ["[", 0x2F], ["]", 0x30], ["\\", 0x31, "w2"]],
+          [["Caps", 0x39, "w2"], ["A", 0x04], ["S", 0x16], ["D", 0x07], ["F", 0x09], ["G", 0x0A], ["H", 0x0B], ["J", 0x0D], ["K", 0x0E], ["L", 0x0F], [";", 0x33], ["'", 0x34], ["Enter", 0x28, "w3"]],
+          [["Shift", "mod", 0x02, "w3"], ["Z", 0x1D], ["X", 0x1B], ["C", 0x06], ["V", 0x19], ["B", 0x05], ["N", 0x11], ["M", 0x10], [",", 0x36], [".", 0x37], ["/", 0x38], ["Shift", "mod", 0x02, "w3"]],
+          [["Ctrl", "mod", 0x01, "w2"], ["Win", "mod", 0x08, "w2"], ["Alt", "mod", 0x04, "w2"], ["Space", 0x2C, "space"], ["Alt", "mod", 0x04, "w2"], ["Ctrl", "mod", 0x01, "w2"]]
+        ];
+        var nav = [
+          [["Ins", 0x49], ["Home", 0x4A], ["PgUp", 0x4B]],
+          [["Del", 0x4C], ["End", 0x4D], ["PgDn", 0x4E]],
+          [],
+          [["pad"], ["上", 0x52]],
+          [["左", 0x50], ["下", 0x51], ["右", 0x4F]]
+        ];
+        var media = [
+          [["静音", 0xF0, "w3"]],
+          [["音量-", 0xF1, "w3"], ["音量+", 0xF2, "w3"]],
+          [["播放", 0xF3, "w3"]],
+          [["上一曲", 0xF4, "w3"], ["下一曲", 0xF5, "w3"]],
+          [["停止", 0xF6, "w3"]],
+          [["语音", 0xF7, "w3"], ["act", "clear", "w3"]]
+        ];
+        var mouse = [[["滚轮上", 0xF8, "w3"], ["滚轮下", 0xF9, "w3"]]];
+        var board = '<div class="keys-top"><div class="main-keys">' + rowsHtml(main) + '</div><div class="nav-keys">' + rowsHtml(nav) + '</div></div>';
+        var lower = '<div class="keys-bottom"><div class="media"><div class="tag">媒体</div>' + rowsHtml(media) + '</div><div class="side">';
+        var mouseHtml = '<div class="mouse"><div class="tag">鼠标</div>' + rowsHtml(mouse) + '</div>';
+        var macro = '<div class="macro"><div class="macro-bar"><span class="keycap on" data-role="macro-slot">第1键 未设置</span><span class="tag">间隔</span><input class="field" type="number" min="10" max="2500" step="10" data-delay value="100"><span class="tag">ms</span><span class="keycap" data-act="add">增加</span><span class="keycap" data-act="del">删除</span></div><div class="macro-flow"></div></div>';
+        var light = '<div class="other-subs"><button type="button" class="is-on" data-other="light">灯光</button><button type="button" data-other="screen">屏幕</button></div>' +
+          '<div class="other-pane is-on" data-other-pane="light"><div class="light"><div class="modes"><span class="keycap on" data-mode="regular">常规灯效</span><span class="keycap" data-mode="event">事件灯效</span><span class="keycap" data-mode="off">关闭</span></div>' +
+          '<div class="studio"><div class="events"><span class="keycap dim" data-event="idle">无任务</span><span class="keycap dim" data-event="busy">任务中</span><span class="keycap dim" data-event="done">任务结束</span></div>' +
+          '<p class="hint">跟随本机 Claude 的任务。无任务、任务中、任务结束可以分开设置。默认是常亮绿、黄、蓝。</p>' +
+          '<div class="studio-body"><div class="fx"><span class="keycap on" data-fx="solid">单色常亮</span><span class="keycap" data-fx="breathe">单色呼吸</span><span class="keycap" data-fx="marquee">单色跑马</span><span class="keycap" data-fx="rainbow">幻彩</span>' +
+          '<div class="rgb-row"><i class="swatch"></i><div class="rgb-fields"><span>R <input class="rgb" data-ch="r" value="0"></span><span>G <input class="rgb" data-ch="g" value="255"></span><span>B <input class="rgb" data-ch="b" value="0"></span></div></div></div>' +
+          '<div class="color-col"><div class="palette"></div>' +
+          '<div class="slide" data-slide="bright"><span>亮度</span><i class="bar"><i style="left:4%"></i></i><em>4%</em></div>' +
+          '<div class="slide" data-slide="speed"><span>时间</span><i class="bar"><i style="left:50%"></i></i><em>2.5s</em></div></div></div></div></div></div>' +
+          '<div class="other-pane" data-other-pane="screen"><div class="other-page"><h3 class="sec" data-role="power-title">节能设置</h3>' +
+          '<p class="power-line"><input class="field" type="number" min="0" max="999" step="1" data-power="sleep" value="0" aria-label="休眠分钟">' +
+          '<span data-role="power-sleep">分钟后休眠，</span>' +
+          '<input class="field" type="number" min="0" max="999" step="1" data-power="off" value="0" aria-label="关机分钟">' +
+          '<span data-role="power-off">分钟后关机，0为不休眠不关机</span></p>' +
+          '<h3 class="sec" data-role="screen-title">屏幕设置</h3>' +
+          '<div class="lcd" data-role="lcd" aria-label="屏幕预览">' +
+          '<div class="lcd-head">' +
+          '<span class="lcd-bt" aria-hidden="true"><svg viewBox="0 0 10 16"><path d="M4.2 1 L9 4.6 L4.2 8 L9 11.4 L4.2 15 L4.2 1 M0.6 4.8 L4.2 8 M0.6 11.2 L4.2 8"/></svg><b data-role="lcd-ch">1</b></span>' +
+          '<b class="lcd-name" data-role="lcd-name">Custom1</b>' +
+          '<i class="lcd-bat" aria-hidden="true"><svg viewBox="0 0 24 12"><rect x="0.5" y="1.5" width="18" height="9" fill="none" stroke="#fff" stroke-width="1"/><rect x="20" y="4" width="3" height="4" fill="#fff"/><rect x="2" y="3" width="3" height="6" fill="#fff"/><rect x="6" y="3" width="3" height="6" fill="#fff"/><rect x="10" y="3" width="3" height="6" fill="#fff"/><rect x="14" y="3" width="3" height="6" fill="#fff"/></svg></i>' +
+          '</div>' +
+          '<div class="lcd-quota" data-role="lcd-quota"><i class="lcd-bar"><i data-role="lcd-fill"></i></i><em class="lcd-pct" data-role="lcd-pct">--%</em><span class="lcd-date" data-role="lcd-date"></span></div>' +
+          '<img class="lcd-art" data-role="screen-preview" alt="" hidden></div>' +
+          '<div class="screen-tools"><span class="keycap" data-act="upload">选择图片</span><span class="upload-tip">只能在自定义层上传屏幕图片</span>' +
+          '<span class="hint" data-role="screen-hint">自定义层可上传128*95分辨率的PNG图片作为屏幕图</span></div></div></div>';
+        var pages = [
+          '<p class="hint">点左侧 K1、K2、K3 或拨轮，再点下面的单键。</p>' + board + lower + mouseHtml + "</div></div>",
+          '<p class="hint">点左侧按键或拨轮，再点修饰键，然后点普通键或滚轮。</p>' + board + lower + mouseHtml + "</div></div>",
+          '<p class="hint">点左侧 K1、K2、K3，再在宏框里增删按键。</p>' + board + lower + macro + mouseHtml + "</div></div>",
+          light
+        ];
+        document.querySelector(".shade-pages").innerHTML = pages.map(function (html, i) {
+          return '<div class="shade-page" data-page="' + i + '">' + html + "</div>";
+        }).join("");
+      }
+
+      document.querySelectorAll(".app").forEach(function (btn) {
+        btn.addEventListener("click", function () { selectLayer(btn.dataset.layer); });
+      });
+      document.querySelectorAll(".tab-pick").forEach(function (pick) {
+        pick.addEventListener("click", function () {
+          if (pick.classList.contains("is-on")) return;
+          selectTab(Number(pick.dataset.tab));
+        });
+      });
+      document.querySelector(".shade-pages").addEventListener("click", function (e) {
+        var sub = e.target.closest("[data-other]");
+        if (sub) showOtherPane(sub.dataset.other);
+      });
+      function chooseSlot(slot) {
+        if (slot === "screen") {
+          selectTab(3);
+          showOtherPane("screen");
+          return;
+        }
+        var name = slot === "K1" ? "select-1" : slot === "K2" ? "select-2" : slot === "K3" ? "select-3" : slot === "up" ? "select-up" : "select-down";
+        var box = document.querySelector('.select-box[data-name="' + name + '"]');
+        paintSelect(box);
+        if (document.querySelector('.tab-pick[data-tab="3"]').classList.contains("is-on")) selectTab(0);
+      }
+      document.querySelectorAll(".select-box, .keyhit, .dialhit").forEach(function (btn) {
+        btn.addEventListener("click", function () { chooseSlot(btn.dataset.slot); });
+      });
+      document.querySelectorAll(".mini-slot").forEach(function (slot) {
+        slot.addEventListener("click", function (e) {
+          if (window.KB3C) KB3C.onSlot(slot, e);
+        });
+      });
+      document.querySelector(".reset-btn").addEventListener("click", function () {
+        if (window.KB3C) KB3C.fillAsk("confirm");
+        ask.hidden = false;
+      });
+      askYes.addEventListener("click", function () {
+        if (ask.dataset.mode === "need" || ask.dataset.mode === "fail") { closeAsk(); return; }
+        if (window.KB3C) KB3C.onFactoryYes();
+      });
+      askNo.addEventListener("click", closeAsk);
+
+      buildShadePages();
+      fit();
+      showShadePage();
+      window.addEventListener("resize", function () { fit(); centerTabs(); });
+      if (window.KB3C) {
+        KB3C.start();
+        var on = document.querySelector('.select-box[data-name="select-1"]');
+        if (on) KB3C.onSelect(on);
+      }
+      centerTabs();
+    })();
+  </script>
+</body>
+</html>

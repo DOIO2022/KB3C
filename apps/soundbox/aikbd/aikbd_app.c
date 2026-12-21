@@ -24,7 +24,8 @@ extern BT_CONFIG bt_cfg;
 #define AI_VOL_DN    0xF1
 #define AI_VOL_UP    0xF2
 #define AI_KEY_ENTER 0x28   /* HID 回车 */
-#define AI_KEY_ESC   0x29   /* HID Esc */
+#define AI_KEY_ESC   0x29   /* HID Esc，上一版 K3 出厂值 */
+#define AI_KEY_BKSP  0x2A   /* HID Backspace */
 #define AI_KEY_H     0x0B
 #define AI_MOD_GUI   0x08
 #define AI_BAT_PIN   IO_PORTA_04
@@ -122,6 +123,11 @@ static u16 s_poll_ms = 10;
 static u16 s_poll_tid;
 static u16 s_ch_tid;
 static u8 s_asleep;
+static u8 s_booted;
+static u8 s_user_off;
+static u8 s_off_arm;
+static u8 s_off_rel;
+static volatile u8 s_off_edge;
 static u8 s_swallow;
 /* 休眠主动断开。1：断开事件还没到，提示音先按住。 */
 static u8 s_sleep_drop;
@@ -252,6 +258,18 @@ static void show(void)
     }
     s_ui_link = s_phone;
     aikbd_lcd_status(s_nv.layer, s_nv.ch, s_ui_link, q->pct, q->year, q->mon, q->day, s_voice);
+}
+
+/* 屏和 RGB 共电源。先让屏幕和背光稳住，再点灯，避免两股电流叠在一起。 */
+static void lights_after_panel(u8 layer)
+{
+    extern void delay_2ms(int cnt);
+    extern void clr_wdt(void);
+
+    aikbd_led_off();
+    clr_wdt();
+    delay_2ms(150);
+    aikbd_led_select(layer);
 }
 
 /* 整屏会先把顶栏涂黑再画三个图标。通道只换蓝牙图标。 */
@@ -441,6 +459,27 @@ static void load_keys(void)
     }
 }
 
+/* 上一版出厂 K3 是 Esc。K3 仍是单独的 Esc、没有宏时，换成 Backspace。 */
+static void lift_esc_factory(void)
+{
+    u8 i;
+    u8 changed = 0;
+
+    for (i = 0; i < AI_LAYER_N; i++) {
+        if (s_k3[i].mod || s_k3[i].code != AI_KEY_ESC) {
+            continue;
+        }
+        if (s_mac[i].n[2] >= 2) {
+            continue;
+        }
+        s_k3[i].code = AI_KEY_BKSP;
+        changed = 1;
+    }
+    if (changed) {
+        save_keys();
+    }
+}
+
 int aikbd_on_keys(const u8 *buf, u16 len)
 {
     u8 i;
@@ -576,7 +615,7 @@ static void default_keys(void)
         s_k2[i].mod = 0;
         s_k2[i].code = AI_KEY_ENTER;
         s_k3[i].mod = 0;
-        s_k3[i].code = AI_KEY_ESC;
+        s_k3[i].code = AI_KEY_BKSP;
         s_ccw[i].mod = 0;
         s_ccw[i].code = AI_VOL_UP;
         s_cw[i].mod = 0;
@@ -1253,6 +1292,83 @@ u8 aikbd_lp_want(void)
     return s_asleep;
 }
 
+u8 aikbd_user_off(void)
+{
+    return s_user_off;
+}
+
+u8 aikbd_booted(void)
+{
+    return s_booted;
+}
+
+void aikbd_boot_guard(void)
+{
+    s_booted = 0;
+    s_user_off = 0;
+    s_off_arm = 0;
+    s_off_rel = 0;
+    s_off_edge = 0;
+}
+
+static void lp_exit(void);
+static void lp_radio_busy(void);
+
+/* 屏是关着的。先停掉 powerdown，再合背光。不要复位，也不要重开蓝牙控制器。 */
+static void user_on(void)
+{
+    if (!(s_off_edge && s_booted && s_user_off && s_off_arm)) {
+        return;
+    }
+    lp_radio_busy();
+    s_off_edge = 0;
+    s_user_off = 0;
+    s_off_arm = 0;
+    s_off_rel = 0;
+    s_asleep = 0;
+    s_idle_sec = 0;
+    s_pwr_idle = 0;
+    s_pwr_grace = 300;
+    s_swallow = 1;
+    s_swallow_left = 40;
+    aikbd_lcd_on();
+    show();
+    lights_after_panel(s_nv.layer);
+    lp_exit();
+}
+
+void aikbd_user_off_edge(void)
+{
+    /* 只记标志。在按键中断里直接复位，上电会卡在背光闪。 */
+    if (s_booted && s_user_off && s_off_arm) {
+        s_off_edge = 1;
+    }
+}
+
+/* 关屏关灯后进 powerdown，不进软关机。
+ * 软关机把状态锁在电源管理里，电池一直供电就等不到重新上电。
+ * 蓝牙控制器保持原样。拆掉再装回来，会在背光刚亮时反复复位。
+ */
+static void user_poweroff(void)
+{
+    if (!s_booted || s_user_off) {
+        return;
+    }
+    if (s_voice) {
+        voice_set(0);
+        if (!aikbd_using_usb()) {
+            user_send_cmd_prepare(USER_CTRL_DISCONN_SCO, 0, NULL);
+        }
+    }
+    s_user_off = 1;
+    s_off_arm = 0;
+    s_off_rel = 0;
+    s_asleep = 1;
+    s_idle_sec = 0;
+    aikbd_led_off();
+    aikbd_lcd_off();
+}
+
 /* 没连接、扫描也关了，协议栈仍停在 24MHz，整机就停在 5mA。
  * 空闲 160 slot（100ms）后进 idle sleep，芯片才能 powerdown。
  */
@@ -1392,7 +1508,7 @@ static void wake_screen(void)
     lp_exit();
     aikbd_lcd_on();
     show();
-    aikbd_led_select(s_nv.layer);
+    lights_after_panel(s_nv.layer);
 }
 
 static void load_power(void)
@@ -1507,6 +1623,9 @@ static void apply_factory(void)
         s_asleep = 0;
         lp_exit();
         aikbd_lcd_on();
+        show();
+        lights_after_panel(0);
+        return;
     }
     show();
     aikbd_led_select(0);
@@ -1514,26 +1633,14 @@ static void apply_factory(void)
 
 static void idle_shutdown(void)
 {
-    if (s_going_off) {
-        return;
-    }
-    s_going_off = 1;
-    if (s_voice) {
-        s_voice = 0;
-        if (!aikbd_using_usb()) {
-            user_send_cmd_prepare(USER_CTRL_DISCONN_SCO, 0, NULL);
-        }
-    }
-    aikbd_led_off();
-    aikbd_lcd_off();
-    sys_enter_soft_poweroff(NULL);
+    user_poweroff();
 }
 
 static void idle_second(void)
 {
     u32 need;
 
-    if (s_going_off) {
+    if (s_user_off || s_going_off) {
         return;
     }
     if (s_voice || s_switching || s_restarting || aikbd_image_busy()) {
@@ -1600,7 +1707,9 @@ static void keys_poll(void)
     stable = s_stable;
 
     if (stable != 0xff) {
-        if (s_asleep) {
+        if (s_user_off) {
+            aikbd_user_off_edge();
+        } else if (s_asleep) {
             wake_screen();
         } else if (!s_swallow) {
             s_idle_sec = 0;
@@ -1799,11 +1908,12 @@ static void poll(void *priv)
         s_power_dirty = 0;
         save_power();
         s_idle_sec = 0;
-        if (!s_sleep_min && !s_off_min && s_asleep) {
+        if (!s_user_off && !s_sleep_min && !s_off_min && s_asleep) {
             wake_screen();
         }
     }
     aikbd_led_flush();
+    user_on();
     if (adc_get_value(AD_CH_PB1) > TCFG_ADKEY_VOLTAGE3) {
         s_arm = 1;
         s_pwr_idle = 1;
@@ -1814,6 +1924,20 @@ static void poll(void *priv)
     }
     make_service();
     keys_poll();
+    user_on();
+    /* 关机那一下松开后要稳定 300ms，松手弹跳不能当成开机。 */
+    if (s_user_off && !s_off_arm) {
+        if (adc_get_value(AD_CH_PB1) > TCFG_ADKEY_VOLTAGE3 && s_stable == 0xff) {
+            if (s_off_rel < 30) {
+                s_off_rel++;
+            } else {
+                s_off_arm = 1;
+                lp_enter();
+            }
+        } else {
+            s_off_rel = 0;
+        }
+    }
     if (s_ch_evt) {
         s_ch_evt = 0;
         if (!s_asleep && !s_swallow) {
@@ -1951,6 +2075,10 @@ void aikbd_bt_unlinked(void)
 
 int aikbd_on_key(int key_event)
 {
+    if (s_user_off) {
+        aikbd_user_off_edge();
+        return 1;
+    }
     if (s_asleep || s_swallow) {
         if (s_asleep) {
             wake_screen();
@@ -2002,12 +2130,8 @@ int aikbd_on_key(int key_event)
         if (s_pwr_grace || !s_pwr_idle) {
             return 1;
         }
-        if (s_voice) {
-            voice_set(0);
-        }
-        aikbd_led_off();
-        aikbd_lcd_off();
-        return 0;
+        user_poweroff();
+        return 1;
     default:
         return 0;
     }
@@ -2017,6 +2141,7 @@ void aikbd_init(void)
 {
     int n;
 
+    aikbd_boot_guard();
     n = syscfg_read(CFG_BT_MAC_ADDR, s_base_mac, 6);
     if (n != 6) {
         memcpy(s_base_mac, bt_cfg.mac_addr, 6);
@@ -2025,6 +2150,7 @@ void aikbd_init(void)
     default_keys();
     load_keys();
     load_macros();
+    lift_esc_factory();
     load_power();
     bat_pin_init();
     s_pwr_grace = 800; /* 约 8 秒保护窗 */
@@ -2051,7 +2177,7 @@ void aikbd_init(void)
     aikbd_led_off();
     aikbd_lcd_init();
     show();
-    aikbd_led_select(s_nv.layer);
+    lights_after_panel(s_nv.layer);
     apply_identity(s_nv.ch);
     {
         u8 rec[AI_DB_LEN];
@@ -2061,6 +2187,7 @@ void aikbd_init(void)
         }
     }
     s_poll_ms = 10;
+    s_booted = 1;
     s_poll_tid = sys_timer_add(NULL, poll, s_poll_ms);
     s_ch_tid = sys_s_hi_timer_add(NULL, ch_scan, 10);
 }

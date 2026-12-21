@@ -26,23 +26,30 @@ static void pin_out(u32 pin, int val)
     gpio_direction_output(pin, val);
 }
 
+void aikbd_rail_hold_off(void)
+{
+    /* 开机和唤醒时先把栅极拉高，屏和灯保持断电。 */
+    pin_out(AI_LED_PIN, 0);
+    pin_out(AI_RAIL_PIN, 1);
+}
+
 void aikbd_rail_on(void)
 {
     if (s_on) {
         return;
     }
-    /* 先保证信号脚为低，再合上电源，减小冲击 */
+    /* 先保证信号脚为低，PB5 保持高电平。电源稳定后再拉低合上。 */
     pin_out(LCD_SCK, 0);
     pin_out(LCD_MOSI, 0);
     pin_out(LCD_CS, 0);
     pin_out(LCD_DC, 0);
     pin_out(LCD_RST, 0);
     pin_out(AI_LED_PIN, 0);
-    /* 只在射频还没发射时合一次。发射中再合，冲击电流会把 3.3V 拉复位。 */
     pin_out(AI_RAIL_PIN, 1);
+    delay_2ms(50);
     pin_out(AI_RAIL_PIN, 0);
-    delay_2ms(25);
     s_on = 1;
+    delay_2ms(25);
 }
 
 void aikbd_rail_off(void)

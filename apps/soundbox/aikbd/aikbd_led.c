@@ -9,25 +9,13 @@
 /*
  * PA0 → 灯珠0 → 灯珠1 → 灯珠2
  * 电源与屏共用 PB5→AO3401A，关电后不要再往 PA0 推波形。
- * 灯珠 0：层颜色，七层七色，固件固定
- * 灯珠 1、2：客户端灯效，两颗同一套
+ * 三颗灯珠都走客户端灯效
  */
 #define AI_LED_N        3
 #define AI_LED_PIN      IO_PORTA_00
-#define AI_LAYER_BRI    80
 #define AI_FX_TICK_MS   80
 #define AI_LIGHT_VM     7
 #define AI_LIGHT_MAGIC  0xBD
-
-static const u8 s_layer_rgb[7][3] = {
-    {255, 120, 40},   /* Claude  橙 */
-    {80, 160, 255},   /* Codex   蓝 */
-    {180, 80, 255},   /* Cursor  紫 */
-    {0, 200, 120},    /* Custom1 绿 */
-    {255, 60, 80},    /* Custom2 红 */
-    {255, 220, 40},   /* Custom3 黄 */
-    {0, 210, 220},    /* Custom4 青 */
-};
 
 struct ai_fx {
     u8 effect; /* 0 关 1 常亮 2 呼吸 3 幻彩 4 跑马 */
@@ -62,7 +50,7 @@ static void fx_default(void)
         s_fx[i].r = 0;
         s_fx[i].g = 255;
         s_fx[i].b = 0;
-        s_fx[i].bri = 100;
+        s_fx[i].bri = 4;
         s_fx[i].speed = 25;
     }
 }
@@ -136,20 +124,14 @@ static void ws_reset(void)
     }
 }
 
-static void ws_show(u8 r1, u8 g1, u8 b1, u8 r2, u8 g2, u8 b2)
+static void ws_show(u8 r0, u8 g0, u8 b0, u8 r1, u8 g1, u8 b1, u8 r2, u8 g2, u8 b2)
 {
     u8 grb[AI_LED_N][3];
     u8 i;
-    u8 lbri = AI_LAYER_BRI;
-    const u8 *c;
 
-    if (s_layer > 6) {
-        s_layer = 0;
-    }
-    c = s_layer_rgb[s_layer];
-    grb[0][0] = (u8)((u16)c[1] * lbri / 100);
-    grb[0][1] = (u8)((u16)c[0] * lbri / 100);
-    grb[0][2] = (u8)((u16)c[2] * lbri / 100);
+    grb[0][0] = g0;
+    grb[0][1] = r0;
+    grb[0][2] = b0;
     grb[1][0] = g1;
     grb[1][1] = r1;
     grb[1][2] = b1;
@@ -179,24 +161,26 @@ static void scale_rgb(u8 r, u8 g, u8 b, u8 bri, u8 *or, u8 *og, u8 *ob)
     *ob = (u8)((u16)b * bri / 100);
 }
 
-static void paint_both(u8 r, u8 g, u8 b, u8 bri)
+static void paint_all(u8 r, u8 g, u8 b, u8 bri)
 {
     u8 rr, gg, bb;
 
     scale_rgb(r, g, b, bri, &rr, &gg, &bb);
-    ws_show(rr, gg, bb, rr, gg, bb);
+    ws_show(rr, gg, bb, rr, gg, bb, rr, gg, bb);
 }
 
 static void paint_one(u8 which, u8 r, u8 g, u8 b, u8 bri)
 {
     u8 rr, gg, bb;
+    u8 on[AI_LED_N];
 
     scale_rgb(r, g, b, bri, &rr, &gg, &bb);
-    if (which) {
-        ws_show(0, 0, 0, rr, gg, bb);
-    } else {
-        ws_show(rr, gg, bb, 0, 0, 0);
-    }
+    on[0] = which == 0;
+    on[1] = which == 1;
+    on[2] = which == 2;
+    ws_show(on[0] ? rr : 0, on[0] ? gg : 0, on[0] ? bb : 0,
+            on[1] ? rr : 0, on[1] ? gg : 0, on[1] ? bb : 0,
+            on[2] ? rr : 0, on[2] ? gg : 0, on[2] ? bb : 0);
 }
 
 static void wheel(u8 hue, u8 *r, u8 *g, u8 *b)
@@ -270,16 +254,16 @@ static void fx_tick(void *priv)
         s_phase = (u8)(s_phase + step);
         tri = (s_phase < 128) ? (u8)(s_phase * 2) : (u8)((255 - s_phase) * 2);
         level = (u8)(((u16)tri * f->bri) / 255);
-        paint_both(f->r, f->g, f->b, level);
+        paint_all(f->r, f->g, f->b, level);
     } else if (f->effect == 3) {
         step = speed_step(f->speed, 256);
         s_phase = (u8)(s_phase + step);
         wheel(s_phase, &r, &g, &b);
-        paint_both(r, g, b, f->bri);
+        paint_all(r, g, b, f->bri);
     } else if (f->effect == 4) {
-        step = speed_step(f->speed, 32);
-        s_phase = (u8)(s_phase + step);
-        paint_one((u8)((s_phase / 16) & 1), f->r, f->g, f->b, f->bri);
+        step = speed_step(f->speed, 48);
+        s_phase = (u8)(((u16)s_phase + step) % 48);
+        paint_one((u8)(s_phase / 16), f->r, f->g, f->b, f->bri);
     }
 }
 
@@ -297,9 +281,9 @@ static void refresh(void)
         s_fx_tid = sys_timer_add(NULL, fx_tick, AI_FX_TICK_MS);
         fx_tick(NULL);
     } else if (f->effect == 0) {
-        paint_both(0, 0, 0, 0);
+        paint_all(0, 0, 0, 0);
     } else {
-        paint_both(f->r, f->g, f->b, f->bri);
+        paint_all(f->r, f->g, f->b, f->bri);
     }
 }
 

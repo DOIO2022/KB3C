@@ -1112,6 +1112,8 @@ void sleep_enter_callback(u8  step)
 {
     extern u8 aikbd_lp_want(void);
     extern u8 aikbd_rail_is_on(void);
+    extern u8 aikbd_user_off(void);
+    extern u8 aikbd_booted(void);
 
     /* 此函数禁止添加打印 */
     if (step == 1) {
@@ -1120,17 +1122,22 @@ void sleep_enter_callback(u8  step)
         dac_sniff_power_off();
 		/* dac_power_off(); */
     } else {
-        key_wakeup_enable_sleep();
+        if (aikbd_user_off()) {
+            /* 关机只认 PB1。拨轮做成唤醒会自己复位开机。 */
+            key_wakeup_enable();
+        } else {
+            key_wakeup_enable_sleep();
+        }
         ldo_in_as_gpio();
-        if (aikbd_lp_want() || !aikbd_rail_is_on()) {
-            /* 键盘休眠或屏本就关着：锁成关断，并把 RGB 数据线拉低。 */
+        if (aikbd_rail_is_on() && !aikbd_lp_want()) {
+            /* 背光已经合上。powerdown 不锁住的话脚会变高阻，上拉关断，醒来再合上，看起来就是一直闪。 */
+            rail_pin_hold(1);
+        } else {
+            /* 还没合上，或已经关屏。PB5 保持高电平，避免上电过程中提前合闸。 */
             rail_pin_hold(0);
             gpio_set_pull_up(IO_PORTA_00, 0);
             gpio_set_pull_down(IO_PORTA_00, 0);
             gpio_direction_output(IO_PORTA_00, 0);
-        } else {
-            /* 使用中进 powerdown，屏和灯保持供电。不要拉低 PA0，否则灯珠会闪。 */
-            rail_pin_hold(1);
         }
 
         usb_iomode(1);
@@ -1147,12 +1154,25 @@ void sleep_enter_callback(u8  step)
     }
 }
 
+void board_early_init(void)
+{
+    /* 复位后先关断屏和灯，等后面稳定再合上。 */
+    extern void aikbd_rail_hold_off(void);
+
+    ldo_in_as_gpio();
+    aikbd_rail_hold_off();
+}
+
 void board_power_init(void)
 {
     log_info("Power init : %s", __FILE__);
 
     power_init(&power_param);
     ldo_in_as_gpio();
+    {
+        extern void aikbd_rail_hold_off(void);
+        aikbd_rail_hold_off();
+    }
 
     power_set_callback(TCFG_LOWPOWER_LOWPOWER_SEL, sleep_enter_callback, sleep_exit_callback, board_set_soft_poweroff);
 
@@ -1178,10 +1198,28 @@ void board_power_init(void)
 #endif
 }
 
+static void user_off_port_wake(u8 index, u32 gpio)
+{
+    extern void aikbd_user_off_edge(void);
+
+    if (index == 1) {
+        aikbd_user_off_edge();
+    }
+}
+
 static void board_power_wakeup_init(void)
 {
+    extern void aikbd_boot_guard(void);
+    extern void port_edge_wkup_set_callback(void (*wakeup_callback)(u8 index, u32 gpio));
+
+    aikbd_boot_guard();
     power_wakeup_init(&wk_param);
+    port_edge_wkup_set_callback(user_off_port_wake);
     ldo_in_as_gpio();
+    {
+        extern void aikbd_rail_hold_off(void);
+        aikbd_rail_hold_off();
+    }
     key_wakeup_disable();
 #if TCFG_POWER_ON_NEED_KEY
     extern u8 power_reset_src;

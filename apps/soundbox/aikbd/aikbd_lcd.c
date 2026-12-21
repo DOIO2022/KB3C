@@ -38,6 +38,7 @@ static void pin_out(u32 pin, int val)
 
 /* 只动这几位。PB1 是电源键采样，方向保持输入，这里不改 DIR。 */
 #define LCD_B_CS    (1u << 4)
+#define LCD_B_RAIL  (1u << 5)
 #define LCD_B_MOSI  (1u << 6)
 #define LCD_B_SCK   (1u << 7)
 #define LCD_C_DC    (1u << 5)
@@ -66,7 +67,8 @@ static void spi_byte(u8 val)
     u32 out;
     u32 bit;
 
-    out = JL_PORTB->OUT & ~(LCD_B_MOSI | LCD_B_SCK);
+    /* PB5 是背光开关，低电平才亮。整口写入时必须留在低电平，不能把休眠前的高电平写回去。 */
+    out = JL_PORTB->OUT & ~(LCD_B_MOSI | LCD_B_SCK | LCD_B_RAIL);
     for (i = 0; i < 8; i++) {
         bit = (val & 0x80) ? LCD_B_MOSI : 0;
         JL_PORTB->OUT = out | bit;
@@ -175,6 +177,9 @@ static void lcd_hw_init(void)
     delay_2ms(10);
     gpio_set_output_value(LCD_RST, 1);
     delay_2ms(60);
+    /* 刚上电时列偏移还没锁住，第一帧会比预览偏右。软件复位后再发初始化。 */
+    lcd_cmd(0x01);
+    delay_2ms(60);
 
     lcd_cmd(0x11);
     delay_2ms(60);
@@ -252,6 +257,9 @@ static void lcd_hw_init(void)
     lcd_dat(0x10);
     lcd_cmd(0x21);
     lcd_cmd(0x29);
+    delay_2ms(10);
+    lcd_cmd(0x36);
+    lcd_dat(0xC8);
 }
 
 #include "aikbd_ui.inc"
@@ -441,18 +449,25 @@ void aikbd_lcd_battery(u8 bars)
     draw_battery(100, 8, bars);
 }
 
-void aikbd_lcd_init(void)
+/* 0 是带背景的前三层，1 是纯黑的 Custom1–4。和开机时先画的背景一致。 */
+static u8 s_plain;
+
+/* 128 行窗口上下各多出来的一行。屏掉电后显存是乱的，不涂黑会露在玻璃最底下。 */
+static void lcd_clear_edge_rows(void)
 {
-    aikbd_rail_on();
-    lcd_hw_init();
-    draw_bg();
-    /* 128 行窗口上下各多出来的一行，翻转移动后会露在玻璃最底下 */
     lcd_fill_gram_row((u16)(LCD_YOFF - 1));
     lcd_fill_gram_row((u16)(LCD_YOFF + LCD_H));
 }
 
-/* 0 是带背景的前三层，1 是纯黑的 Custom1–4。和开机时先画的背景一致。 */
-static u8 s_plain;
+void aikbd_lcd_init(void)
+{
+    aikbd_rail_on();
+    lcd_hw_init();
+    /* 让紧接着的状态绘制走完整重画，不要沿用复位前的层标记。 */
+    s_plain = 0xff;
+    draw_bg();
+    lcd_clear_edge_rows();
+}
 
 static void blit565(u16 x, u16 y, u16 w, u16 h, const u8 *le)
 {
@@ -487,6 +502,9 @@ void aikbd_lcd_on(void)
     /* 掉过电，要重新复位和初始化，不能只发 Sleep Out。 */
     aikbd_rail_on();
     lcd_hw_init();
+    s_plain = 0xff;
+    /* 关机再开、休眠唤醒都走这里。画面窗口会重画，窗口外那一行要单独涂黑。 */
+    lcd_clear_edge_rows();
 }
 
 #define COL_BAR_D 0x3CA4

@@ -1,0 +1,55 @@
+{
+  "name": "kb3c-paper",
+  "productName": "KB3C",
+  "version": "1.0.0",
+  "description": "KB3C paper client",
+  "main": "main.js",
+  "author": "KB3C",
+  "scripts": {
+    "start": "electron .",
+    "pack:win": "electron-builder --win dir --x64"
+  },
+  "devDependencies": {
+    "electron": "28.3.3",
+    "electron-builder": "24.13.3"
+  },
+  "build": {
+    "appId": "ai.kb3c.paper",
+    "productName": "KB3C",
+    "executableName": "KB3C",
+    "electronVersion": "28.3.3",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "kb3c.js",
+      "update.js",
+      "version.json",
+      "assets/**/*",
+      {
+        "from": "../aikbd-app",
+        "filter": ["usage.js", "task.js"]
+      }
+    ],
+    "extraResources": [
+      {
+        "from": "../aikbd-app/vendor/sqlite3.exe",
+        "to": "sqlite3.exe"
+      }
+    ],
+    "asar": false,
+    "win": {
+      "icon": "assets/doio.ico",
+      "target": [
+        {
+          "target": "dir",
+          "arch": ["x64"]
+        }
+      ],
+      "signAndEditExecutable": false
+    }
+  }
+}

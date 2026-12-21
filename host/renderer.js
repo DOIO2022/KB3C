@@ -370,10 +370,28 @@ function blankKeys() {
   return {
     K1: { mod: 0, code: 0 },
     K2: { mod: 0, code: 0x28 },
-    K3: { mod: 0, code: 0x29 },
+    K3: { mod: 0, code: 0x2A },
     down: { mod: 0, code: 0xF2 },
     up: { mod: 0, code: 0xF1 }
   };
+}
+
+/* 旧出厂是 K2=2、K3=3，且 K1 仍为空。没改过修饰和宏的层换成回车、退格。 */
+function plainFactory(k, code) {
+  const steps = k && Array.isArray(k.steps) ? k.steps.filter((s) => s && s.code) : [];
+  return !!(k && !(k.mod & 255) && (k.code & 255) === code && steps.length < 2);
+}
+function liftOldFactory(row) {
+  if (!row || !plainFactory(row.K1, 0) || !plainFactory(row.K2, 0x1F) || !plainFactory(row.K3, 0x20)) return false;
+  row.K2 = { mod: 0, code: 0x28 };
+  row.K3 = { mod: 0, code: 0x2A };
+  return true;
+}
+/* 上一版出厂 K3 是 Esc。K3 仍是单独的 Esc、没有宏时，换成退格。 */
+function liftEscFactory(row) {
+  if (!row || !plainFactory(row.K3, 0x29)) return false;
+  row.K3 = { mod: 0, code: 0x2A };
+  return true;
 }
 
 function loadKeymap() {
@@ -409,6 +427,11 @@ function loadKeymap() {
     localStorage.setItem(KEY_STORE, JSON.stringify(out));
     localStorage.setItem("aikbd-dial-dir", "1");
   }
+  let lifted = false;
+  UI_LAYERS.forEach((name) => {
+    if (liftOldFactory(out[name]) || liftEscFactory(out[name])) lifted = true;
+  });
+  if (lifted) localStorage.setItem(KEY_STORE, JSON.stringify(out));
   return out;
 }
 
@@ -521,17 +544,20 @@ async function pullKeys(name) {
 
 async function pullAllKeys() {
   const next = {};
+  const lifted = [];
   for (const name of UI_LAYERS) {
     const row = await pullKeys(name);
     if (!row) {
       setStatus("没有从键盘读到键值。");
       return false;
     }
+    if (liftOldFactory(row) || liftEscFactory(row)) lifted.push(name);
     next[name] = row;
   }
   UI_LAYERS.forEach((name) => { keymap[name] = next[name]; });
   saveKeymap();
   paint();
+  for (const name of lifted) await pushKeys(name);
   setStatus("已从键盘读入键值。");
   return true;
 }
@@ -896,9 +922,9 @@ const TASK_IDLE = 0;
 const TASK_BUSY = 1;
 const TASK_DONE = 2;
 const EVENT_DEFAULTS = {
-  idle: { effect: "solid", r: 0, g: 255, b: 0, brightness: 100, speed: 25 },
-  busy: { effect: "solid", r: 255, g: 200, b: 0, brightness: 100, speed: 25 },
-  done: { effect: "solid", r: 0, g: 0, b: 255, brightness: 100, speed: 25 }
+  idle: { effect: "solid", r: 0, g: 255, b: 0, brightness: 4, speed: 25 },
+  busy: { effect: "solid", r: 255, g: 200, b: 0, brightness: 4, speed: 25 },
+  done: { effect: "solid", r: 0, g: 0, b: 255, brightness: 4, speed: 25 }
 };
 let lights = {};
 let paletteKey = "";
@@ -912,7 +938,7 @@ function clampByte(n) {
 }
 function clampBright(n) {
   const v = Number(n);
-  if (!Number.isFinite(v)) return 100;
+  if (!Number.isFinite(v)) return 60;
   return Math.min(100, Math.max(0, Math.round(v)));
 }
 function clampTenths(n) {
@@ -921,7 +947,7 @@ function clampTenths(n) {
   return Math.min(50, Math.max(0, Math.round(v)));
 }
 function lightLeaf(src) {
-  const out = { effect: "solid", r: 0, g: 255, b: 0, brightness: 100, speed: 25 };
+  const out = { effect: "solid", r: 0, g: 255, b: 0, brightness: 4, speed: 25 };
   if (src && LIGHT_FX.indexOf(src.effect) >= 0) out.effect = src.effect;
   if (src) {
     if (typeof src.r === "number") out.r = clampByte(src.r);

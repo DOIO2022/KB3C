@@ -15,9 +15,9 @@
   var LIGHT_EVENTS = ["idle", "busy", "done"];
   var TASK_LAYERS = ["Claude", "Codex", "Cursor"];
   var EVENT_DEFAULTS = {
-    idle: { effect: "solid", r: 0, g: 255, b: 0, brightness: 100, speed: 25 },
-    busy: { effect: "solid", r: 255, g: 200, b: 0, brightness: 100, speed: 25 },
-    done: { effect: "solid", r: 0, g: 0, b: 255, brightness: 100, speed: 25 }
+    idle: { effect: "solid", r: 0, g: 255, b: 0, brightness: 4, speed: 25 },
+    busy: { effect: "solid", r: 255, g: 200, b: 0, brightness: 4, speed: 25 },
+    done: { effect: "solid", r: 0, g: 0, b: 255, brightness: 4, speed: 25 }
   };
   var SELECT_SLOT = { "select-1": "K1", "select-2": "K2", "select-3": "K3" };
   var CODE_NAME = {
@@ -160,10 +160,27 @@
     return {
       K1: { mod: 0, code: 0 },
       K2: { mod: 0, code: 0x28 },
-      K3: { mod: 0, code: 0x29 },
+      K3: { mod: 0, code: 0x2A },
       down: { mod: 0, code: 0xF2 },
       up: { mod: 0, code: 0xF1 }
     };
+  }
+  /* 旧出厂是 K2=2、K3=3，且 K1 仍为空。没改过修饰和宏的层换成回车、退格。 */
+  function plainFactory(k, code) {
+    var steps = k && Array.isArray(k.steps) ? k.steps.filter(function (s) { return s && s.code; }) : [];
+    return !!(k && !(k.mod & 255) && (k.code & 255) === code && steps.length < 2);
+  }
+  function liftOldFactory(row) {
+    if (!row || !plainFactory(row.K1, 0) || !plainFactory(row.K2, 0x1F) || !plainFactory(row.K3, 0x20)) return false;
+    row.K2 = { mod: 0, code: 0x28 };
+    row.K3 = { mod: 0, code: 0x2A };
+    return true;
+  }
+  /* 上一版出厂 K3 是 Esc。K3 仍是单独的 Esc、没有宏时，换成退格。 */
+  function liftEscFactory(row) {
+    if (!row || !plainFactory(row.K3, 0x29)) return false;
+    row.K3 = { mod: 0, code: 0x2A };
+    return true;
   }
   function loadKeymap() {
     var out = {};
@@ -196,13 +213,18 @@
       localStorage.setItem("aikbd-keys", JSON.stringify(out));
       localStorage.setItem("aikbd-dial-dir", "1");
     }
+    var lifted = false;
+    UI_LAYERS.forEach(function (name) {
+      if (liftOldFactory(out[name]) || liftEscFactory(out[name])) lifted = true;
+    });
+    if (lifted) localStorage.setItem("aikbd-keys", JSON.stringify(out));
     return out;
   }
   function saveKeymap() {
     localStorage.setItem("aikbd-keys", JSON.stringify(keymap));
   }
   function lightLeaf(src) {
-    var out = { effect: "solid", r: 0, g: 255, b: 0, brightness: 100, speed: 25 };
+    var out = { effect: "solid", r: 0, g: 255, b: 0, brightness: 4, speed: 25 };
     if (src && LIGHT_FX.indexOf(src.effect) >= 0) out.effect = src.effect;
     if (src) {
       if (typeof src.r === "number") out.r = Math.max(0, Math.min(255, Math.round(src.r)));
@@ -483,7 +505,7 @@
     return false;
   }
   async function pushKeys(name) {
-    if (!hidDev || !hidDev.opened) return false;
+    if (!linked()) return false;
     var pkts = [packKeys(name)].concat(MACRO_SLOTS.map(function (slot) { return packMacro(name, slot); }));
     try {
       for (var i = 0; i < pkts.length; i++) {
@@ -555,6 +577,7 @@
   }
   async function pullAllKeys() {
     var next = {};
+    var lifted = [];
     for (var i = 0; i < UI_LAYERS.length; i++) {
       var name = UI_LAYERS[i];
       var row = null;
@@ -573,11 +596,13 @@
           row[slot].code = mac[0].code & 255;
         }
       }
+      if (liftOldFactory(row) || liftEscFactory(row)) lifted.push(name);
       next[name] = row;
     }
     UI_LAYERS.forEach(function (name) { keymap[name] = next[name]; });
     saveKeymap();
     paint();
+    for (var j = 0; j < lifted.length; j++) await pushKeys(lifted[j]);
     setStatus("keysRead");
     return true;
   }
@@ -1350,6 +1375,10 @@
       askNo.textContent = t("no");
       askText.textContent = t("factoryAsk");
       if (window.sheetSpin) window.sheetSpin(0);
+      paint();
+      /* 键盘要等下一轮询才恢复出厂。马上写会被它盖成固件里的 2 和 3。等它做完再写回车和退格。 */
+      await new Promise(function (resolve) { setTimeout(resolve, 500); });
+      for (var fi = 0; fi < UI_LAYERS.length; fi++) await pushKeys(UI_LAYERS[fi]);
       paint();
       setStatus("factoryDone");
     },
