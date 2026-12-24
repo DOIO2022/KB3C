@@ -3,7 +3,6 @@
 <h2>
   <a href="./README.md">ENGLISH</a> | <a href="./README-zh-CN.md">中文</a>
 </h2>
-
 <h2>
   <a href="https://doioshop.com/products/doio-3-key-ai-mechanical-keypad-kb03c?VariantsId=11078">🛒 Get Pre-built (KB03C)</a>
 </h2>
