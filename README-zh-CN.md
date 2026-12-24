@@ -1,8 +1,9 @@
 # DOIO KB3C
 
 <h4>
-  <b>ENGLISH</b> | <a href="./README-zh-CN.md">中文</a> | <a href="https://doioshop.com/products/doio-3-key-ai-mechanical-keypad-kb03c?VariantsId=11078">🛒 Get Pre-built (KB03C)</a>
+  <a href="./README.md">ENGLISH</a> | <a href="./README-zh-CN.md">中文</a> | <a href="https://doioshop.com/products/doio-3-key-ai-mechanical-keypad-kb03c?VariantsId=11078">🛒 购买成品 (KB03C)</a>
 </h4>
+
 
 
 
