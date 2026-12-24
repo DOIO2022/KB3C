@@ -29,14 +29,12 @@
       "update.js",
       "version.json",
       "assets/**/*",
-      {
-        "from": "../aikbd-app",
-        "filter": ["usage.js", "task.js"]
-      }
+      "usage.js",
+      "task.js"
     ],
     "extraResources": [
       {
-        "from": "../aikbd-app/vendor/sqlite3.exe",
+        "from": "vendor/sqlite3.exe",
         "to": "sqlite3.exe"
       }
     ],

@@ -1,20 +1,10 @@
 const { app, BrowserWindow, session, ipcMain, Tray, Menu, nativeImage, shell } = require("electron");
 app.commandLine.appendSwitch("enable-experimental-web-platform-features");
-const fs = require("fs");
 const path = require("path");
 app.setPath("userData", path.join(app.getPath("appData"), "kb3c-paper"));
 
-function loadHostLib(name) {
-  const packed = path.join(__dirname, name);
-  try {
-    return require(fs.existsSync(packed + ".js") || fs.existsSync(packed) ? packed : path.join(__dirname, "../aikbd-app", name));
-  } catch (err) {
-    return require(path.join(__dirname, "../aikbd-app", name));
-  }
-}
-
-const { pollUsage } = loadHostLib("usage");
-const { pollTasks } = loadHostLib("task");
+const { pollUsage } = require("./usage");
+const { pollTasks } = require("./task");
 const { currentVersion, versionCheck, versionApply } = require("./update");
 
 const VENDOR_PAGE = 0xff00;
