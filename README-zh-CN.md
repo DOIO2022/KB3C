@@ -1,15 +1,11 @@
 # DOIO KB3C
 
 <h4>
-  <a href="./README.md">ENGLISH</a> | <a href="./README-zh-CN.md">中文</a> | <a href="https://doioshop.com/products/doio-3-key-ai-mechanical-keypad-kb03c?VariantsId=11078">🛒 购买成品 (KB03C)</a>
+  <a href="./README.md">ENGLISH</a> | <a href="./README-zh-CN.md">中文</a>
 </h4>
-
-
-
-
-
-
-
+<h3>
+  <a href="https://doioshop.com/products/doio-3-key-ai-mechanical-keypad-kb03c?VariantsId=11078">🛒 购买成品 (KB03C)</a>
+</h3>
 <img width="2787" height="3351" alt="0-0" src="https://github.com/user-attachments/assets/c1e58509-e1e8-4efa-acf1-409a9f3021b7" />
 <img width="2787" height="2328" alt="0-1" src="https://github.com/user-attachments/assets/b5260c72-bc15-4bc2-8450-4104a79f7355" />
 <img width="2787" height="2800" alt="0-2" src="https://github.com/user-attachments/assets/429f33e7-faa2-4316-9207-3dc6b94e705d" />
